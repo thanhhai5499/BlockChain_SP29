@@ -1,0 +1,130 @@
+% ===================== Lab 1: a minimal blockchain in Python (7) ============
+\weeksection{Hands-on Lab: MiniChain}{Build a hash-linked, signed, Merkle-committed, proof-of-work chain in about 200 lines of Python, then try to tamper with it.}
+
+\begin{frame}[fragile]{Lab 1 overview}{\code{labs/week01/minichain.py}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{labbox}{goals}
+        \begin{enumerate}\footnotesize
+          \item Implement SHA-256 helpers and \textbf{deterministic encoding}.
+          \item Build \textbf{Merkle roots} and \textbf{inclusion proofs}.
+          \item Create \textbf{ECDSA (secp256k1)} wallets and signed transactions.
+          \item Mine blocks with a toy \textbf{proof-of-work}.
+          \item \textbf{Validate} the whole chain, then \textbf{tamper} with it and watch validation fail.
+        \end{enumerate}
+      \end{labbox}
+      \footnotesize\textbf{Time:} about 3 hours, including the extensions.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{\small Setup}
+\begin{lstlisting}[style=sh]
+cd labs/week01
+python -m venv .venv && source .venv/bin/activate
+pip install cryptography
+python minichain.py
+python -m pytest -q        # optional tests
+\end{lstlisting}
+      \textbf{\small Files}
+      \begin{itemize}\footnotesize
+        \item \code{minichain.py}: the reference implementation, quoted on the next slides.
+        \item \code{test_minichain.py}: unit tests you should keep green while you extend the code.
+      \end{itemize}
+      \begin{keyidea}
+        Type the code yourself instead of only running it. The bugs you make here are the bugs real chains have had.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 1--2: hashing and Merkle trees}{Deterministic bytes in, fingerprint out}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={hashBegin-hashEnd}]{\labdir/week01/minichain.py}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={merkleBegin-merkleEnd}]{\labdir/week01/minichain.py}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{attackbox}{non-deterministic encoding}
+        \footnotesize Without \code{sort_keys=True}, two nodes can serialise the same dictionary differently, compute different hashes, and \textbf{disagree}. Canonical encoding is a consensus requirement.
+      \end{attackbox}
+      \begin{examplebox}{try it}
+        \footnotesize Compute \code{merkle_root} for 1, 2, 3 and 4 leaves on paper, then check your result in Python. Why does an odd level duplicate its last node?
+      \end{examplebox}
+      \begin{attackbox}{CVE-2012-2459}
+        \footnotesize Duplicating the last node allows two different transaction lists to share a Merkle root. Bitcoin had to reject blocks with duplicate transactions. Explain why.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 3: wallets and signed transactions}{Identity = key pair; authorisation = signature}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={walletBegin-walletEnd}]{\labdir/week01/minichain.py}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={txBegin-txEnd}]{\labdir/week01/minichain.py}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 4: blocks and proof-of-work}{Only the header is hashed}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={blockBegin-blockEnd}]{\labdir/week01/minichain.py}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={mineBegin-mineEnd}]{\labdir/week01/minichain.py}
+      \begin{examplebox}{measure}
+        \footnotesize Time \code{mine()} for \code{DIFFICULTY} = 3, 4, 5. Each extra hex zero should multiply the time by about 16. Plot it.
+      \end{examplebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 5: validating the chain}{Re-check everything; trust nothing}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={validateBegin-validateEnd}]{\labdir/week01/minichain.py}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      The validator re-executes the \textbf{entire history}, checking:
+      \begin{enumerate}
+        \item the hash link to the parent;
+        \item the proof-of-work;
+        \item the Merkle root against the transactions;
+        \item coinbase rules;
+        \item each signature, nonce (replay) and balance (double spend).
+      \end{enumerate}
+      \begin{keyidea}
+        This function \emph{is} the protocol. Two nodes running different \code{validate()} code are on \textbf{different blockchains}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 6: run, tamper, extend}{Expected output and extension exercises}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={demoBegin-demoEnd}]{\labdir/week01/minichain.py}
+      \textbf{\footnotesize Expected output} (hashes will differ)
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+blocks: ['2535896a4112', '00005de8989a', '00009928a8a8']
+validate(): (True, 'chain is valid')
+tx included (Merkle proof): True
+after tampering: (False, 'block 2: Merkle root mismatch')
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{labbox}{extensions (choose two)}
+        \begin{enumerate}\footnotesize
+          \item \textbf{Re-mine attack:} after tampering, recompute the Merkle root and re-mine blocks 2.. \emph{n}. Which check still fails, and why? (Hint: the signature.)
+          \item \textbf{Difficulty adjustment:} retarget every 5 blocks to keep a 2-second interval.
+          \item \textbf{Fork choice:} keep two branches and select the one with most cumulative work.
+          \item \textbf{Networking:} run 3 nodes as processes that gossip blocks over TCP/HTTP.
+          \item \textbf{Alerts:} replace amounts with signed JSON security alerts (preparation for \SP{02}).
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+  \end{columns}
+\end{frame}

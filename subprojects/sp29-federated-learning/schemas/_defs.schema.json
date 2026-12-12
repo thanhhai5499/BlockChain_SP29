@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentchain.example/sp29/_defs.schema.json",
+  "title": "SP29 shared definitions",
+  "$defs": {
+    "hash32": {"type": "string", "pattern": "^0x[0-9a-fA-F]{64}$", "description": "0x-prefixed keccak256 / sha256 digest"},
+    "address": {"type": "string", "pattern": "^0x[0-9a-fA-F]{40}$"},
+    "did": {"type": "string", "pattern": "^did:[a-z0-9]+:[^\\s]+$"},
+    "round": {"type": "integer", "minimum": 1, "maximum": 18446744073709551615},
+    "method": {"enum": ["mean", "median", "krum", "multi_krum"],
+               "description": "Same order as IFLCoordinator.Method: mean=1, median=2, krum=3, multi_krum=4"}
+  }
+}

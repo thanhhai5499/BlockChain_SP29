@@ -1,0 +1,146 @@
+% ===================== Wrap-up (6) ==========================================
+\section{Wrap-up}
+
+\begin{frame}{This week in the capstone}{Which sub-projects build on Week 2, plus a design exercise}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Sub-project} & \textbf{Week 2 concept it relies on} \\
+        \midrule
+        \SP{01} Permissioned EVM network & QBFT, validator management \\
+        \SP{03} Reputation-weighted BFT & PBFT/HotStuff, weighted quorums \\
+        \SP{04} Semantic consensus & SMR limits, commit-reveal voting \\
+        \SP{09} Staking \& slashing & PoS, slashing evidence \\
+        \SP{10} Sybil-resistant admission & Sybil resistance mechanisms \\
+        \SP{32} Byzantine agent detection & Fault models, collusion \\
+        \SP{39} Scaling via committees & $O(n^2)$ limits, random committees \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{projectbox}{design exercise (45 min)}
+        \footnotesize For a consortium of \textbf{8 organisations} with \textbf{5 agents each}:
+        \begin{enumerate}
+          \item How many validators should there be, and which agents? Justify $n$ and $f$.
+          \item What is the \emph{Nakamoto coefficient} counted in organisations?
+          \item Which quorum should a \enquote{quarantine a production server} action need, and which a \enquote{raise alert level} action?
+          \item What should an agent do locally if the chain halts for 60\,s during an attack?
+        \end{enumerate}
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Self-check quiz}{Answer before looking at the appendix}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \item State the three properties of consensus. Which are safety and which liveness?
+        \item Why can't PBFT tolerate 2 Byzantine replicas out of 6?
+        \item What does FLP prove, and name two ways practical protocols get around it.
+        \item In PBFT, what is the purpose of the \emph{commit} phase?
+        \item During a network partition, what does a Tendermint chain do, and what does Bitcoin do?
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \setcounter{enumi}{5}
+        \item Give the selfish-mining profitability threshold for $\gamma=0$ and for $\gamma=1/2$.
+        \item What is the nothing-at-stake problem, and how does slashing solve it?
+        \item Why does HotStuff need fewer messages than PBFT?
+        \item How can MEV appear in a chain that only stores security alerts?
+        \item Why is model diversity a consensus-security measure for LLM agents?
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Summary}{Key takeaways of Week 2}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{A blockchain is a replicated state machine whose order of inputs is fixed by a consensus protocol, under explicit failure, timing and resource assumptions.}
+      \end{keyidea}
+      \begin{itemize}\footnotesize
+        \item Byzantine tolerance: $n\ge3f+1$, quorums of $2f+1$.
+        \item FLP and CAP force trade-offs: synchrony, randomness, or safety over liveness.
+        \item PBFT: three phases plus view change; $O(n^2)$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\footnotesize
+        \item Nakamoto: open membership, PoW lottery, probabilistic finality; vulnerable to selfish mining and 51\% attacks.
+        \item PoS: stake, slashing, accountable finality; long-range and nothing-at-stake attacks.
+        \item Tendermint, HotStuff, DAG-BFT and QBFT are the modern permissioned toolbox.
+        \item LLM agents are Byzantine nodes with \textbf{correlated} failure modes; BFT orders their claims but cannot decide truth.
+      \end{itemize}
+      \begin{notebox}{Next week}
+        Smart contracts: programmable logic on the agreed state, \ie registries, voting, staking and playbooks for agents.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Further reading}{Prioritised for self-study}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Must read}
+      \begin{itemize}\footnotesize
+        \item Lamport, Shostak, Pease, \emph{The Byzantine Generals Problem} \cite{lamport1982byzantine}.
+        \item Castro \& Liskov, \emph{Practical Byzantine Fault Tolerance} \cite{castro1999pbft}.
+        \item Ongaro \& Ousterhout, \emph{In Search of an Understandable Consensus Algorithm} (Raft) \cite{ongaro2014raft}.
+      \end{itemize}
+      \textbf{\small Recommended}
+      \begin{itemize}\footnotesize
+        \item Buchman, Kwon, Milosevic, \emph{The Latest Gossip on BFT Consensus} \cite{buchman2018tendermint}.
+        \item Yin \etal, \emph{HotStuff} \cite{yin2019hotstuff}.
+        \item Eyal \& Sirer, \emph{Majority Is Not Enough} \cite{eyal2014selfish}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Going deeper}
+      \begin{itemize}\footnotesize
+        \item Fischer, Lynch, Paterson, \emph{FLP} \cite{fischer1985impossibility}; Dwork, Lynch, Stockmeyer, \emph{Partial Synchrony} \cite{dwork1988partial}.
+        \item Buterin \& Griffith, \emph{Casper FFG} \cite{buterin2017casper}; Buterin \etal, \emph{Gasper} \cite{buterin2020gasper}.
+        \item Danezis \etal, \emph{Narwhal and Tusk} \cite{danezis2022narwhal}.
+        \item Kiayias \etal, \emph{Ouroboros} \cite{kiayias2017ouroboros}.
+      \end{itemize}
+      \textbf{\small Trust \& reputation}
+      \begin{itemize}\footnotesize
+        \item Kamvar \etal, \emph{EigenTrust} \cite{kamvar2003eigentrust}; J{\o}sang \& Ismail, \emph{Beta Reputation} \cite{josang2002beta}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+  \printbibliography[heading=none]
+\end{frame}
+
+\begin{frame}{Appendix: quiz answers}{Check your reasoning, not just the result}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}
+        \item Agreement and validity are safety properties; termination is liveness.
+        \item $f=2$ needs $n\ge 7$. With $n=6$, a node waits for $n-f=4$ replies, of which 2 may be lies, so the honest replies (2) do not outnumber them.
+        \item No deterministic consensus in an asynchronous system with one crash. Escapes: partial synchrony (PBFT), randomisation (HoneyBadger, Tusk), probabilistic finality (Nakamoto).
+        \item It ensures that a request committed at any honest replica is known to at least $f+1$ honest replicas, so it survives view changes.
+        \item Tendermint: the side without $+2/3$ voting power halts (consistency). Bitcoin: both sides keep mining, and the lighter side's blocks are orphaned when the partition heals (availability).
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}\setcounter{enumi}{5}
+        \item $\alpha > 1/3$ for $\gamma=0$; $\alpha>1/4$ for $\gamma=1/2$.
+        \item Signing every fork costs nothing in naive PoS. Slashing makes conflicting signatures provably costly.
+        \item Votes go to the leader, which aggregates them into one QC: $O(n)$ per phase instead of all-to-all $O(n^2)$.
+        \item A leader agent can delay, censor or reorder alerts and response actions, \eg run \enquote{release} before \enquote{quarantine}, or delay reports about itself.
+        \item Agents built on the same model share failure modes (jailbreaks, hallucinations). Diversity makes faults closer to independent, which BFT bounds assume.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}

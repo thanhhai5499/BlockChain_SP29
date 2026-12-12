@@ -1,0 +1,259 @@
+% ===================== Section 3: Other PETs (10) ===========================
+\weeksection{Privacy-Enhancing Technologies}{Secure multi-party computation, homomorphic encryption, differential privacy, trusted execution environments, attestation and federated learning.}
+
+\begin{frame}{Secure multi-party computation (MPC)}{Compute together, reveal only the result \cite{yao1982protocols}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      $n$ parties with private inputs $x_1,\ldots,x_n$ jointly compute $f(x_1,\ldots,x_n)$. Each learns the output and \textbf{nothing else}, even if some parties collude (up to a threshold).
+      \begin{itemize}\footnotesize
+        \item \textbf{Garbled circuits} (Yao): efficient for two parties.
+        \item \textbf{Secret sharing} (GMW, BGW, SPDZ): scales to many parties.
+        \item Security models: \emph{semi-honest} (follows the protocol, curious) or \emph{malicious} (may deviate; costlier).
+      \end{itemize}
+      \begin{attackbox}{cost}
+        \footnotesize Communication grows with circuit size and number of parties. MPC suits \textbf{aggregate statistics}, not per-packet inspection.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{security use case}
+        \footnotesize Five organisations want the \textbf{total number of hosts infected} by a campaign, and \textbf{which IoCs they have in common} (private set intersection), without revealing their own counts or IoC lists.
+      \end{examplebox}
+      \begin{projectbox}{SP30 option}
+        \footnotesize Agents compute cross-organisation threat statistics with MPC and publish only the aggregate on-chain.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Additive secret sharing: a worked example}{Summing private counts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \small
+      Work modulo $p = 101$. Three organisations hold counts $a=17$, $b=5$, $c=30$.
+      \par\medskip
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabular}{@{}lccc|c@{}}
+        \toprule
+        & \textbf{to O1} & \textbf{to O2} & \textbf{to O3} & \textbf{sum mod 101} \\
+        \midrule
+        O1 shares $a=17$ & 40 & 88 & $-111 \equiv 91$ & 17 \\
+        O2 shares $b=5$ & 63 & 7 & 36 & 5 \\
+        O3 shares $c=30$ & 2 & 55 & 74 & 30 \\
+        \midrule
+        local sums & 105$\equiv$\textbf{4} & 150$\equiv$\textbf{49} & 201$\equiv$\textbf{100} & \\
+        \bottomrule
+      \end{tabular}
+      \par\medskip
+      Publish the local sums: $4 + 49 + 100 = 153 \equiv \mathbf{52} = 17 + 5 + 30$.
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}\footnotesize
+        \item Each share on its own is uniformly random, so it reveals nothing about the count.
+        \item Only the \emph{sum} of all shares reveals the total.
+        \item Addition is free (local); multiplication needs interaction.
+      \end{itemize}
+      \begin{keyidea}
+        \textbf{Secret sharing} also underpins threshold signatures and threshold decryption: no single agent ever holds the whole key.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Homomorphic encryption}{Compute on ciphertexts \cite{gentry2009fhe}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      $\mathrm{Dec}(f(\mathrm{Enc}(x))) = f(x)$: a server computes on data it cannot read.
+      \par\medskip
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Type} & \textbf{Supports} \\
+        \midrule
+        Partial (Paillier) & Unlimited additions \\
+        Partial (ElGamal, RSA) & Unlimited multiplications \\
+        Somewhat / levelled & Both, up to a depth \\
+        Fully (FHE: BFV, CKKS, TFHE) & Arbitrary circuits (bootstrapping) \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{attackbox}{cost}
+        \footnotesize FHE is still several orders of magnitude slower than computing in plaintext. Running an LLM under FHE is far beyond practical today.
+      \end{attackbox}
+      \begin{examplebox}{practical niche}
+        \footnotesize Encrypted \textbf{scoring}: an agent sends Paillier-encrypted feature counts, and a shared contract or agent computes an encrypted weighted sum. Only the owner decrypts the risk score.
+      \end{examplebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Differential privacy}{Plausible deniability for every individual record \cite{dwork2006calibrating}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{definitionbox}{$\varepsilon$-differential privacy}
+        A randomised mechanism $M$ is $\varepsilon$-DP if, for all data sets $D, D'$ differing in one record and all outputs $S$:
+        \[ \Pr[M(D)\in S] \le e^{\varepsilon}\,\Pr[M(D')\in S]. \]
+      \end{definitionbox}
+      \footnotesize
+      \textbf{Laplace mechanism}: release $f(D) + \mathrm{Lap}(\Delta f/\varepsilon)$, where $\Delta f$ is the most one record can change $f$.
+      \begin{itemize}
+        \item Smaller $\varepsilon$ = more privacy, more noise.
+        \item Privacy losses \textbf{add up} over queries (the privacy budget).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=5.6cm,height=3.6cm,axis lines=left,ticks=none,xmin=-6,xmax=6,ymin=0,ymax=0.55,
+            legend style={font=\tiny,at={(0.98,0.98)},anchor=north east}]
+          \addplot[acTeal,thick,domain=-6:6,samples=200] {0.5*exp(-abs(x))};
+          \addplot[acAmber,thick,domain=-6:6,samples=200] {0.25*exp(-abs(x)/2)};
+          \legend{$\varepsilon=1$, $\varepsilon=0.5$}
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize Laplace noise for a count query ($\Delta f = 1$).
+      \begin{projectbox}{SP30}
+        \footnotesize Agents publish \enquote{number of hosts with indicator $X$} with DP noise. The consortium sees the trend, but no single patient's device can be inferred.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Trusted execution environments}{Hardware-isolated enclaves \cite{costan2016sgx}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item A \textbf{TEE} runs code in memory that is isolated from, and encrypted against, the OS, the hypervisor and the machine owner.
+        \item Families: Intel SGX (process enclaves), Intel TDX and AMD SEV-SNP (confidential VMs), Arm CCA; confidential GPUs for AI workloads.
+        \item \textbf{Remote attestation}: the CPU signs a \emph{quote} containing a measurement (hash) of the loaded code, which a remote party verifies.
+      \end{itemize}
+      \begin{attackbox}{trust and side channels}
+        \footnotesize You trust the CPU vendor's keys and implementation. Side-channel attacks (\eg Foreshadow on SGX, 2018) have repeatedly extracted enclave secrets. Treat a TEE as \emph{defence in depth}, not as perfect.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.3cm]
+        \node[draw=acGray,fill=acLight,minimum width=3.6cm,minimum height=2.4cm,rounded corners] (m) {};
+        \node[font=\tiny,anchor=north west] at (m.north west) {untrusted OS / host};
+        \node[draw=acTeal,fill=acTeal!15,minimum width=2.2cm,minimum height=1.2cm,rounded corners,font=\tiny,align=center] (e) at (m) {enclave:\\agent code + model\\+ signing key};
+        \node[acbox,right=0.5cm of m,fill=acAmber!15,font=\tiny] (q) {quote:\\$H(\text{code})$, sig$_{\text{CPU}}$};
+        \draw[acflow] (e) -- (q);
+      \end{tikzpicture}
+      \begin{keyidea}
+        Attestation answers a question signatures cannot: \enquote{\textbf{which code} produced this signature?}
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Remote attestation for AI agents}{Binding identity to code and model}
+  \centering
+  \begin{tikzpicture}[node distance=0.45cm and 0.55cm,every node/.style={font=\scriptsize}]
+    \node[acagent,minimum size=1.0cm] (ag) {agent\\[-2pt]\tiny in TEE};
+    \node[acbox,right=of ag,fill=acAmber!15,text width=2.6cm] (q) {quote = Sign$_{\text{CPU}}$($H$(agent code), $H$(model), $pk_{\text{agent}}$)};
+    \node[acbox,right=of q,fill=acLight,text width=2.4cm] (v) {verifier / attestation oracle checks the vendor chain and the allow-list of hashes};
+    \node[acblockhl,right=of v,minimum width=2.2cm] (r) {AgentRegistry\\\tiny admit $pk_{\text{agent}}$};
+    \draw[acarrow] (ag) -- (q); \draw[acarrow] (q) -- (v); \draw[acflow] (v) -- (r);
+  \end{tikzpicture}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item The agent's \textbf{signing key is generated inside the enclave} and never leaves it.
+        \item The quote binds that key to a \textbf{specific code and model hash}.
+        \item The registry admits only keys whose quote matches an allow-list approved by governance.
+        \item Every later signature therefore implies \enquote{produced by approved code}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP10, SP15, SP35}
+        \footnotesize Admission with attestation (\SP{10}), verifiable inference (\SP{15}) and the model/prompt registry that holds the allow-list (\SP{35}).
+      \end{projectbox}
+      \begin{attackbox}{prompts are inputs}
+        \footnotesize Attesting the code does not attest the \emph{prompts and data} the agent reads. Prompt injection still works inside an enclave (Week~5).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Federated learning}{Train together without pooling data \cite{mcmahan2017communication}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acblockhl,minimum width=2.2cm] (g) {global model $w_t$};
+        \foreach \i/\x in {1/-2.0,2/0,3/2.0}{\node[acagent,minimum size=0.75cm] (c\i) at (\x,-1.9) {\tiny org \i};
+          \draw[acmsg] (g) -- (c\i);
+          \draw[acflow] (c\i) to[bend right=15] (g);}
+        \node[aclabel] at (0,-2.7) {local data never leaves the organisation};
+      \end{tikzpicture}
+      \par\scriptsize FedAvg: $w_{t+1} = \sum_k \frac{n_k}{n} w^{(k)}_{t+1}$
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Each participant trains locally and shares only \textbf{model updates}.
+        \item Blockchain can coordinate the rounds, record updates and pay contributors \cite{kim2020blockchained,weng2021deepchain}.
+      \end{itemize}
+      \begin{attackbox}{poisoning and leakage}
+        \footnotesize A malicious participant can send updates that plant a backdoor (\enquote{never flag traffic from my C2 server}). Updates can also leak training data. Defences: robust aggregation (Krum, trimmed mean \cite{blanchard2017machine}), clipping + DP, secure aggregation.
+      \end{attackbox}
+      \begin{projectbox}{SP29}
+        \footnotesize Blockchain-coordinated federated training of intrusion detectors, with poisoning defence.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Comparing PETs}{Choosing the right tool}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X l X@{}}
+    \toprule
+    \textbf{PET} & \textbf{Protects} & \textbf{Trust assumption} & \textbf{Cost} & \textbf{Use in \projectname} \\
+    \midrule
+    ZKP & Witness behind a public claim & Maths (+ setup for SNARKs) & Prover heavy & IoC match proofs, credential predicates \\
+    MPC & Inputs of a joint computation & Threshold of honest parties & Communication & Cross-org statistics, threshold keys \\
+    HE & Data during computation & Maths & Very high (FHE) & Encrypted risk scoring \\
+    DP & Individuals in published aggregates & None (statistical) & Utility loss & Shared trend statistics \\
+    TEE & Code and data in use & CPU vendor & Low & Agent runtime, key protection, attestation \\
+    FL & Raw training data & Aggregator + honest majority & Many rounds & Collaborative detection models \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    PETs \textbf{compose}: \eg federated learning + secure aggregation (MPC) + DP noise + on-chain coordination + TEE-attested clients.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Privacy-enhancing technologies}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item MPC computes joint functions without revealing inputs; secret sharing is its core.
+        \item HE computes on ciphertexts; FHE remains expensive.
+        \item DP bounds what a published statistic reveals about any individual.
+        \item TEEs isolate code; \textbf{remote attestation} binds keys to code and model hashes.
+        \item FL shares model updates instead of data, but is vulnerable to poisoning.
+        \item Choose PETs by what they protect, whom you must trust, and what you can afford.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item In the secret-sharing example, what does O2 learn from the shares it receives?
+          \item What does a smaller $\varepsilon$ mean in practice?
+          \item What exactly does an attestation quote prove?
+          \item Name one attack on federated learning and one defence.
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

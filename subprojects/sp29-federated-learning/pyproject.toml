@@ -1,0 +1,17 @@
+[project]
+name = "sp29-fedlearn"
+version = "0.1.0"
+description = "SP29: federated learning across organisations with Byzantine-robust aggregation and on-chain commitments"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "jsonschema>=4.18", "web3[tester]>=7", "py-solc-x>=2"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::ResourceWarning"]

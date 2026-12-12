@@ -1,0 +1,196 @@
+% ===================== Capstone kickoff and wrap-up (8) =====================
+\section{Capstone Kickoff}
+
+\begin{frame}{The capstone at a glance}{\projectname: \projectlongname}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Goal}: a working, measured demonstrator in which LLM security agents of several organisations are the nodes of a permissioned blockchain, and protect a test network, its data and its users' privacy autonomously, under human-governed rules.
+      \begin{itemize}\footnotesize
+        \item \textbf{40 sub-projects}, one per student, in \textbf{8 work packages} of 5.
+        \item Each sub-project delivers a component, tests, an evaluation and a short paper.
+        \item Work packages integrate their components; the integration lead (\SP{40}) builds the end-to-end demo.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{notebox}{Documents}
+        \footnotesize
+        \begin{itemize}
+          \item \textbf{Project overview deck}: architecture, interfaces, timeline, grading.
+          \item \textbf{Sub-project deck and handbook}: one specification per sub-project (objectives, interfaces, deliverables, milestones, rubric, readings).
+          \item \textbf{Labs 1--6}: starting code.
+        \end{itemize}
+      \end{notebox}
+      \begin{keyidea}
+        Your component matters only if it \textbf{integrates}: honour the shared schemas and contract interfaces from day one.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Work packages and sub-projects}{8 $\times$ 5 = 40}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \WP{1} \textbf{Chain infrastructure} & 01 QBFT network $\cdot$ 02 agent chain SDK $\cdot$ 03 reputation-weighted BFT $\cdot$ 04 semantic consensus $\cdot$ 05 evidence anchoring \\
+        \WP{2} \textbf{Identity, trust, incentives} & 06 agent DIDs $\cdot$ 07 capability credentials $\cdot$ 08 reputation $\cdot$ 09 staking \& slashing $\cdot$ 10 admission + attestation \\
+        \WP{3} \textbf{Agent runtime} & 11 agent runtime $\cdot$ 12 secure messaging $\cdot$ 13 task market $\cdot$ 14 verified knowledge base $\cdot$ 15 verifiable inference \\
+        \WP{4} \textbf{Detection agents} & 16 network IDS $\cdot$ 17 log analysis $\cdot$ 18 phishing/URL $\cdot$ 19 malware triage $\cdot$ 20 collaborative validation \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \WP{5} \textbf{Intel \& response} & 21 STIX/IoC registry $\cdot$ 22 SOAR playbooks $\cdot$ 23 SDN/firewall enforcement $\cdot$ 24 vulnerability \& patch $\cdot$ 25 deception \\
+        \WP{6} \textbf{Data \& privacy} & 26 integrity monitoring $\cdot$ 27 ABAC policy $\cdot$ 28 ZK evidence sharing $\cdot$ 29 federated learning $\cdot$ 30 PII redaction / DLP \\
+        \WP{7} \textbf{Safety \& robustness} & 31 injection guard $\cdot$ 32 Byzantine agent detection $\cdot$ 33 red-team agent $\cdot$ 34 audit trail $\cdot$ 35 model \& prompt registry \\
+        \WP{8} \textbf{Governance \& integration} & 36 DAO governance $\cdot$ 37 testbed $\cdot$ 38 benchmarks $\cdot$ 39 scaling $\cdot$ 40 integration \& demo \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Timeline and milestones}{Suggested schedule after the six theory weeks}
+  \centering
+  \begin{tikzpicture}[x=1.25cm,y=0.55cm]
+    \foreach \w in {7,...,16}{\node[font=\tiny] at (\w-6.5,0.6) {W\w};}
+    \draw[acGray!40] (0.5,0.3) -- (10.5,0.3);
+    \foreach \y/\s/\e/\t/\c in {0/1/2/{Kickoff, spec review, schemas draft}/acTeal,
+                                 -1/2/3/{M1: design doc + interfaces frozen}/acBlue,
+                                 -2/3/5/{Build component, unit tests}/acPurple,
+                                 -3/5/6/{M2: component MVP demo}/acAmber,
+                                 -4/6/8/{WP integration, attack testing}/acRed,
+                                 -5/8/9/{M3: integrated WP demo}/acAmber,
+                                 -6/9/10/{M4: full system demo, paper, presentation}/acGreen}{
+      \fill[\c!30] (\s-0.5,\y) rectangle (\e-0.5,\y-0.75);
+      \draw[\c] (\s-0.5,\y) rectangle (\e-0.5,\y-0.75);
+      \node[anchor=west,font=\tiny] at (\e-0.4,\y-0.375) {\t};}
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{Grading} (per student): design 15\%, implementation 35\%, testing \& evaluation 20\%, integration 15\%, report \& presentation 15\%.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{notebox}{Adapt to your term}
+        \footnotesize Instructors can stretch or compress the schedule; keep the order of milestones.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Self-check quiz}{Answer before looking at the appendix}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \item Name four requirements that justify a blockchain of agents.
+        \item What belongs on-chain, and what off-chain?
+        \item Why separate ledger consensus from judgment consensus?
+        \item What three resources does an agent need for admission, and why each?
+        \item Why must commitments include the voter's address?
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \setcounter{enumi}{5}
+        \item What does verifiable inference \emph{not} prove?
+        \item Give the decision mechanism for tier 1 and tier 3 actions.
+        \item In the lab, why does consensus fail with 2 of 3 analysts compromised?
+        \item What does \enquote{independent of human influence} mean in a well-designed system?
+        \item Name two baselines and two metrics for evaluating the capstone.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Summary}{Key takeaways of Week 6 and of the theory part}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{Organise LLM agents as the accountable nodes of a permissioned blockchain. No single agent, organisation or human needs to be trusted for the system to defend itself correctly.}
+      \end{keyidea}
+      \begin{itemize}\footnotesize
+        \item Six-layer architecture; on-chain for agreement, enforcement and audit.
+        \item Agents as nodes: identity, roles, admission, reputation, incentives, committees.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\footnotesize
+        \item Judgment consensus composes commit-reveal, weighting, diversity, evidence, verification, disputes and delayed truth.
+        \item Graduated autonomy: verification proportional to impact.
+        \item Governed by humans, operated by agents; breakers, audit, ethics.
+        \item Measure honestly, against baselines.
+      \end{itemize}
+      \begin{notebox}{Next}
+        Read your sub-project specification, form your work-package team, and prepare the M1 design document.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Further reading}{Prioritised for self-study}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Must read}
+      \begin{itemize}\footnotesize
+        \item Calvaresi \etal, \emph{Multi-Agent Systems and Blockchain} \cite{calvaresi2018multiagent}.
+        \item Meng \etal, \emph{When Intrusion Detection Meets Blockchain} \cite{meng2018intrusion}.
+        \item Salah \etal, \emph{Blockchain for AI} \cite{salah2019blockchain}.
+      \end{itemize}
+      \textbf{\small Recommended}
+      \begin{itemize}\footnotesize
+        \item Kamvar \etal, \emph{EigenTrust} \cite{kamvar2003eigentrust}; J{\o}sang \& Ismail \cite{josang2002beta}.
+        \item Conway \etal, \emph{opML} \cite{conway2024opml}; Kang \etal, \emph{zkML} \cite{kang2022zkml}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Going deeper}
+      \begin{itemize}\footnotesize
+        \item Alexopoulos \etal, \emph{Blockchain-Based Collaborative IDS} \cite{alexopoulos2017towards}.
+        \item Kim \etal, \emph{Blockchained On-Device FL} \cite{kim2020blockchained}; Weng \etal, \emph{DeepChain} \cite{weng2021deepchain}.
+        \item Motwani \etal, \emph{Secret Collusion among AI Agents} \cite{motwani2024secret}.
+        \item Blanchard \etal, \emph{Byzantine-Tolerant Gradient Descent} \cite{blanchard2017machine}.
+      \end{itemize}
+      \textbf{\small Testbeds and data}
+      \begin{itemize}\footnotesize
+        \item Lantz \etal, \emph{Mininet} \cite{lantz2010network}; Kreutz \etal, \emph{SDN survey} \cite{kreutz2015sdn}.
+        \item CIC-IDS2017 \cite{sharafaldin2018toward}; UNSW-NB15 \cite{moustafa2015unsw}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+  \printbibliography[heading=none]
+\end{frame}
+
+\begin{frame}{Appendix: quiz answers}{Check your reasoning, not just the result}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}
+        \item Any four of: no single point of control, tolerance of compromised agents, accountability, enforced rules, privacy, speed, robust judgment, governability.
+        \item On-chain: what must be agreed, enforced or audited (identities, alerts, votes, decisions, actions, hashes). Off-chain: bulky or sensitive data, bound by hashes.
+        \item Ledger consensus is deterministic ordering by few stable validators; judgment consensus is non-deterministic, needs diverse rotating committees, and runs as contract logic.
+        \item Credential (accountable organisation), stake (economic cost of misbehaviour), attestation (approved code and model). Together they resist Sybils and stolen keys.
+        \item Otherwise another agent could copy a commitment and later reveal the same vote and salt, free-riding without judging.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}\setcounter{enumi}{5}
+        \item That the inputs were genuine or that the conclusion is true; only that a given model computed the output.
+        \item Tier 1: optimistic acceptance with a dispute window. Tier 3: committee of 7, timelock and the owner organisation's consent.
+        \item The weighted malicious share is 1/3 $<$ 2/3, and benign reaches 2/3: Byzantine voters are $\ge 1/3$ of the committee, beyond the BFT bound.
+        \item No human is needed to operate it and no single human can manipulate it; humans still govern its rules and can stop it through accountable, multi-party mechanisms.
+        \item Baselines: single agent; MAS without ledger; ablations. Metrics: F1, false-block rate, MTTR, attack success rate, cost per alert.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}

@@ -1,0 +1,137 @@
+% ===================== Lab 3: AgentRegistry + ThreatReport (7) =============
+\weeksection{Hands-on Lab: Agents on a Local Chain}{Write, test and deploy \code{AgentRegistry} and \code{ThreatReport}; run Python agents that report threats and vote through events.}
+
+\begin{frame}[fragile]{Lab 3 overview}{\code{labs/week03}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{labbox}{goals}
+        \begin{enumerate}\footnotesize
+          \item Read and compile two contracts with \code{solc} 0.8.24.
+          \item Run 6 unit tests on an in-process EVM (no node needed).
+          \item Deploy to \textbf{Anvil}, then register and activate 4 agents.
+          \item Run one \emph{sentinel} that reports and two \emph{analysts} that vote; watch the threat get confirmed.
+          \item Extend: rate limits, commit-reveal, reputation, a reentrancy demo.
+        \end{enumerate}
+      \end{labbox}
+      \footnotesize
+      \textbf{Files:} \code{contracts/*.sol}, \code{build.py}, \code{deploy.py}, \code{agent_listener.py}, \code{test_contracts.py}.
+    \end{column}
+    \begin{column}{0.5\textwidth}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+cd labs/week03
+python -m venv .venv && source .venv/bin/activate
+pip install "web3[tester]" py-solc-x pytest
+python -c "import solcx; solcx.install_solc('0.8.24')"
+python build.py              # -> build/*.json
+python -m pytest -q          # 6 passed
+
+# install Foundry for Anvil: https://getfoundry.sh
+anvil                        # terminal 1
+python deploy.py             # terminal 2
+python agent_listener.py --agent 2   # terminal 3
+python agent_listener.py --agent 3   # terminal 4
+python agent_listener.py --agent 1 --report 203.0.113.9
+\end{lstlisting}
+      \begin{keyidea}
+        Tests run on an \textbf{in-process EVM} (\code{eth-tester}); the demo runs on \textbf{Anvil}. The contract code is identical in both.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{\code{AgentRegistry.sol}}{Identity, role, stake and status}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.53\textwidth}
+      \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,linerange={typesBegin-typesEnd}]{\labdir/week03/contracts/AgentRegistry.sol}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,linerange={logicBegin-logicEnd}]{\labdir/week03/contracts/AgentRegistry.sol}
+      \scriptsize\code{isActive(agent)} simply returns \code{agents[agent].status == Status.Active}.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{\code{ThreatReport.sol}}{Reports, votes and quorum}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,linerange={reportBegin-reportEnd}]{\labdir/week03/contracts/ThreatReport.sol}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,linerange={voteBegin-voteEnd}]{\labdir/week03/contracts/ThreatReport.sol}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Deployment and the listening agent}{Python side}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={deployBegin-deployEnd}]{\labdir/week03/deploy.py}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={listenBegin-listenEnd}]{\labdir/week03/agent_listener.py}
+      \scriptsize\code{analyse()} is a blocklist lookup for now. In Week~5 it becomes an LLM agent.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Running the scenario}{What you should see}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+$ python deploy.py
+AgentRegistry: 0x5FbDB2315678afecb367f032d93F642f64180aa3
+ThreatReport:  0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
+active agents: ['0x7099...', '0x3C44...', '0x90F7...', '0x15d3...']
+
+$ python agent_listener.py --agent 1 --report 203.0.113.9
+reported 203.0.113.9 from 0x70997970...
+
+# terminal 3 (analyst, agent 2)
+[0x3C44Cd] report #1 203.0.113.9: voted CONFIRM
+# terminal 4 (analyst, agent 3)
+[0x90F79b] report #1 203.0.113.9: voted CONFIRM
+[0x90F79b] >>> threat #1 CONFIRMED: block 203.0.113.9
+\end{lstlisting}
+      \scriptsize Addresses are deterministic on a fresh Anvil (deployer nonce 0 and 1), so yours should match.
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{labbox}{observe and answer}
+        \begin{enumerate}\footnotesize
+          \item Report \code{192.0.2.1} (not in the blocklist). What happens?
+          \item Stop one analyst. Can a threat still be confirmed? What does this say about the quorum versus the number of agents?
+          \item Use \code{cast receipt} or web3.py to read the gas used by \code{report()} and \code{vote()}.
+          \item Suspend agent 2 via the registrar. What happens to its next vote?
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Extensions}{Choose at least two}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{labbox}{extensions}
+        \begin{enumerate}\footnotesize
+          \item \textbf{Commit-reveal voting}: replace \code{vote()} with \code{commit()}/\code{reveal()} and deadlines (preparation for \SP{04}).
+          \item \textbf{Reputation}: after a report is decided, add $+1$ to agents that voted with the majority and $-1$ to the others; use the score as vote weight (\SP{08}).
+          \item \textbf{Rate limit}: at most 3 open reports per agent.
+          \item \textbf{Reentrancy demo}: break CEI in \code{exit()} and drain it with an attacker contract; then fix it.
+          \item \textbf{Static analysis}: run \code{slither contracts/} and triage every finding.
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{projectbox}{these contracts grow into}
+        \footnotesize
+        \code{AgentRegistry} $\to$ \SP{06}, \SP{07}, \SP{10}\\
+        \code{ThreatReport} $\to$ \SP{20}, \SP{21}\\
+        reputation extension $\to$ \SP{08}\\
+        stake and \code{exit()} $\to$ \SP{09}\\
+        commit-reveal $\to$ \SP{04}
+      \end{projectbox}
+      \begin{keyidea}
+        Keep the \textbf{tests green} while you extend the contracts. Every extension needs new tests for its success path \emph{and} its reverts.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}

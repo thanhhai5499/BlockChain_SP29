@@ -1,0 +1,259 @@
+% ===================== Section 1: Distributed-systems fundamentals (10) =====
+\weeksection{Distributed-Systems Fundamentals}{Consensus and state machine replication; failure and timing models; safety and liveness; FLP, CAP and quorum arithmetic.}
+
+\begin{frame}{The consensus problem}{A precise statement}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{definitionbox}{consensus}
+        $n$ processes each propose a value. A protocol solves consensus if every execution satisfies:
+        \begin{itemize}
+          \item \term{Agreement}: no two correct processes decide differently.
+          \item \term{Validity}: the decided value was proposed by some (correct) process.
+          \item \term{Termination}: every correct process eventually decides.
+        \end{itemize}
+      \end{definitionbox}
+      \footnotesize Agreement and validity are \emph{safety} properties; termination is a \emph{liveness} property (two slides ahead).
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{in a blockchain}
+        \footnotesize The \enquote{value} is the \textbf{next block}. Agreement: no fork among honest nodes. Validity: the block contains only valid transactions. Termination: the chain keeps growing.
+      \end{examplebox}
+      \begin{examplebox}{in \projectname}
+        \footnotesize The value can be a \textbf{verdict} (\enquote{alert \#912 is a true positive}) or an \textbf{action} (\enquote{quarantine host 10.0.4.17}).
+      \end{examplebox}
+      \begin{attackbox}{trivial solutions}
+        \footnotesize \enquote{Always decide 0} satisfies agreement and termination but violates validity. All three properties are needed.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{State machine replication (SMR)}{The bridge from consensus to blockchains}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.25cm]
+        \node[acbox,fill=acAmber!15,text width=3.8cm] (log) {ordered log: tx$_1$, tx$_2$, tx$_3$, \ldots};
+        \foreach \i/\x in {1/-1.8,2/0,3/1.8}{
+          \node[acblock,minimum width=1.4cm] (r\i) at (\x,-1.6) {replica \i\\$S_0\to S_3$};
+          \draw[acflow] (log.south) -- (r\i.north);}
+        \node[aclabel,below=0.2cm of r2,text width=5cm] {same deterministic program + same ordered inputs $\Rightarrow$ same state};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item Model the service as a \textbf{deterministic state machine}: $S_{k+1} = \delta(S_k, \text{tx}_k)$.
+        \item Run a copy on every replica.
+        \item Use consensus to agree on the \textbf{order of inputs}, one log slot at a time.
+        \item All correct replicas then pass through the same sequence of states.
+      \end{itemize}
+      \begin{keyidea}
+        A blockchain \emph{is} SMR. Blocks are batches of log slots; the state machine is the ledger or the EVM.
+      \end{keyidea}
+      \begin{attackbox}{non-determinism}
+        \footnotesize SMR breaks if execution is not deterministic. \textbf{LLM inference is not deterministic}, so agents cannot simply \enquote{re-run the model} to validate (Week~6, \SP{04}, \SP{15}).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Failure models}{What can go wrong with a node?}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X X@{}}
+    \toprule
+    \textbf{Model} & \textbf{Behaviour of a faulty node} & \textbf{Typical cause} & \textbf{AI-agent analogue} \\
+    \midrule
+    Crash (fail-stop) & Stops forever; never sends a wrong message & Power loss, process kill & Agent container killed, out of memory \\
+    Omission & Drops some messages it should send or receive & Overloaded link, firewall & Rate-limited LLM API, dropped tool calls \\
+    Crash-recovery & Crashes, then restarts from stable storage & Reboot & Agent restarted with lost short-term memory \\
+    \textbf{Byzantine} & \textbf{Arbitrary}: lies, equivocates, colludes, acts adaptively & Hacked node, bug, malicious operator & \textbf{Prompt-injected or stolen-key agent}; a confidently hallucinating model \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Byzantine is the \textbf{strongest} model: a protocol that tolerates Byzantine faults also tolerates all the others. Security systems must assume Byzantine faults.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{definitionbox}{equivocation}
+        A Byzantine node sends \textbf{conflicting} messages to different peers, \eg \enquote{yes} to some and \enquote{no} to others. Signatures make equivocation \emph{provable}, but they do not prevent it.
+      \end{definitionbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Timing models}{How long can a message take?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[x=1cm,y=0.8cm]
+        \foreach \y/\t/\c in {0/Synchronous/acGreen,-1.2/Asynchronous/acRed,-2.4/Partially synchronous/acBlue}{
+          \node[anchor=east,font=\scriptsize\bfseries,text=\c] at (-0.1,\y) {\t};
+          \draw[acGray!50] (0,\y) -- (5.6,\y);}
+        \foreach \x in {0.3,1.4,2.5,3.6,4.7}{\draw[acflow,draw=acGreen] (\x,0.3) -- (\x+0.6,-0.3);}
+        \foreach \x/\l in {0.3/0.4,1.0/2.6,2.2/1.0,3.0/2.5}{\draw[acflow,draw=acRed] (\x,-0.9) -- (\x+\l,-1.5);}
+        \fill[acBlue!10] (0,-2.1) rectangle (2.5,-2.7);
+        \draw[acBlue,densely dashed] (2.5,-2.0) -- (2.5,-2.85) node[below,font=\tiny] {GST};
+        \foreach \x/\l in {0.2/1.6,0.9/1.4}{\draw[acflow,draw=acBlue] (\x,-2.1) -- (\x+\l,-2.7);}
+        \foreach \x in {2.8,3.7,4.6}{\draw[acflow,draw=acBlue] (\x,-2.1) -- (\x+0.6,-2.7);}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \term{Synchronous}: every message arrives within a \emph{known} bound $\Delta$. Easy to design for, but unrealistic on the Internet, especially during an attack.
+        \item \term{Asynchronous}: no bound at all; messages are only \emph{eventually} delivered. The most realistic model and the hardest to design for.
+        \item \term{Partially synchronous} \cite{dwork1988partial}: there is an unknown \emph{Global Stabilisation Time} (GST) after which delays are bounded by $\Delta$. This is the model of PBFT, Tendermint and HotStuff.
+      \end{itemize}
+      \begin{keyidea}
+        Under partial synchrony, \textbf{safety never depends on timing}; only \textbf{liveness} waits for GST.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Safety and liveness}{The two kinds of correctness property}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{definitionbox}{safety}
+        \enquote{Nothing bad ever happens.} If violated, there is a \emph{finite} point in the execution where it went wrong. Example: two honest nodes finalise different blocks at the same height.
+      \end{definitionbox}
+      \begin{definitionbox}{liveness}
+        \enquote{Something good eventually happens.} It cannot be refuted at any finite point, since the good thing might still come. Example: every valid transaction is eventually included.
+      \end{definitionbox}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \textbf{Design choice under attack or partition}
+      \begin{itemize}\footnotesize
+        \item \textbf{BFT protocols} (PBFT, Tendermint) prefer \textbf{safety}: they \emph{halt} rather than fork.
+        \item \textbf{Nakamoto} prefers \textbf{liveness}: it keeps producing blocks and may fork; forks are resolved later.
+      \end{itemize}
+      \begin{projectbox}{which one for agents?}
+        \footnotesize Executing two \emph{conflicting} response actions (one agent isolates a server while another reconnects it) is a safety failure. Being briefly unable to act is a liveness failure. \projectname{} favours \textbf{safety}, plus a local fallback policy for each agent while consensus is stalled.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The FLP impossibility result}{Fischer, Lynch and Paterson, 1985 \cite{fischer1985impossibility}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{definitionbox}{FLP theorem}
+        In a fully \textbf{asynchronous} system, no \textbf{deterministic} protocol can guarantee consensus if even \textbf{one} process may \textbf{crash}.
+      \end{definitionbox}
+      \footnotesize
+      \textbf{Intuition.} A slow process looks exactly like a crashed one. The protocol can always be kept in a \enquote{bivalent} state, where both outcomes remain possible, by delaying the right message at the right time.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \small
+      \textbf{How real systems escape FLP}
+      \begin{itemize}\footnotesize
+        \item \textbf{Partial synchrony}: assume delays become bounded eventually (PBFT, Tendermint, HotStuff).
+        \item \textbf{Randomisation}: terminate with probability 1 (Ben-Or, HoneyBadgerBFT, the Tusk DAG protocol).
+        \item \textbf{Probabilistic agreement}: Nakamoto consensus never \enquote{decides} with certainty.
+        \item \textbf{Failure detectors}: unreliable timeouts.
+      \end{itemize}
+      \begin{keyidea}
+        FLP does not say consensus is impossible in practice. It says you must give up \emph{one} of: determinism, full asynchrony, or guaranteed termination.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The CAP theorem}{Gilbert and Lynch, 2002 \cite{gilbert2002cap}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.4\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=1.1]
+        \coordinate (C) at (90:1.5); \coordinate (A) at (210:1.5); \coordinate (P) at (330:1.5);
+        \draw[acNavy,line width=1pt,fill=acLight] (C) -- (A) -- (P) -- cycle;
+        \node[acpill=acBlue,above] at (C) {Consistency};
+        \node[acpill=acGreen,below] at (A) {Availability};
+        \node[acpill=acRed,below] at (P) {Partition tol.};
+        \node[font=\tiny,text=acBlue] at ($(C)!0.5!(P)+(0.55,0.15)$) {BFT chains};
+        \node[font=\tiny,text=acGreen] at ($(A)!0.5!(P)+(0,-0.25)$) {Nakamoto};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.57\textwidth}
+      \small
+      A replicated service cannot guarantee all three at once:
+      \begin{itemize}\footnotesize
+        \item \term{C}onsistency: every read returns the latest write (linearisability);
+        \item \term{A}vailability: every request to a live node gets a response;
+        \item \term{P}artition tolerance: the system keeps working despite lost messages.
+      \end{itemize}
+      Partitions \emph{will} happen, so the real choice is \textbf{C or A during a partition}.
+      \begin{itemize}\footnotesize
+        \item BFT chains choose \textbf{C}: the minority side stops producing blocks.
+        \item Nakamoto chains choose \textbf{A}: both sides keep mining, and one side's blocks are later orphaned.
+      \end{itemize}
+      \begin{attackbox}{partition as an attack}
+        \footnotesize An attacker who can partition the agents (DDoS, BGP hijack) can stall a BFT agent chain. Agents need a safe \emph{degraded mode}.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Quorums and fault thresholds}{Why $n \ge 3f+1$ for Byzantine faults}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \draw[acBlue,line width=1pt,fill=acBlue!10,fill opacity=0.6] (-0.6,0) ellipse (1.6cm and 1.0cm);
+        \draw[acGreen,line width=1pt,fill=acGreen!10,fill opacity=0.6] (0.6,0) ellipse (1.6cm and 1.0cm);
+        \node[font=\scriptsize,text=acBlue] at (-1.5,1.2) {quorum $Q_1$ ($2f{+}1$)};
+        \node[font=\scriptsize,text=acGreen] at (1.5,1.2) {quorum $Q_2$ ($2f{+}1$)};
+        \node[font=\scriptsize,align=center] at (0,0) {$|Q_1\cap Q_2|$\\$\ge f+1$};
+        \node[aclabel,text width=5cm] at (0,-1.5) {$n = 3f+1$: any two quorums of size $2f+1$ share at least $f+1$ nodes, so at least one of them is \textbf{honest}.};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item A node can wait for at most $n-f$ replies, since $f$ may never answer.
+        \item Of those $n-f$ replies, up to $f$ may be lies. Honest replies must outnumber them: $n-2f > f \Rightarrow n \ge 3f+1$.
+        \item Quorum intersection: $2(2f+1) - (3f+1) = f+1$. Two conflicting decisions would need an honest node to vote for both, which honest nodes never do.
+      \end{itemize}
+      \renewcommand{\arraystretch}{1.15}
+      \footnotesize
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Fault model} & \textbf{Nodes needed} & \textbf{Quorum}\\
+        \midrule
+        Crash & $2f+1$ & $f+1$\\
+        Byzantine & $3f+1$ & $2f+1$\\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Fundamentals}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Consensus = \textbf{agreement} + \textbf{validity} + \textbf{termination}; blockchains apply it through \textbf{SMR}.
+        \item Failure models range from crash to \textbf{Byzantine}. Compromised or hallucinating agents are Byzantine.
+        \item Timing models: synchronous, asynchronous, \textbf{partially synchronous}.
+        \item \textbf{FLP}: no deterministic asynchronous consensus with even one crash.
+        \item \textbf{CAP}: during a partition, choose consistency (BFT) or availability (Nakamoto).
+        \item Byzantine tolerance needs $n\ge3f+1$ and quorums of $2f+1$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Classify as safety or liveness: \enquote{an alert is answered within 5\,s}; \enquote{no host is both quarantined and released by the agreed log}.
+          \item How many Byzantine agents can a network of 40 agents tolerate?
+          \item Why does LLM non-determinism threaten SMR?
+          \item Which assumption of FLP does PBFT relax?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

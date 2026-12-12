@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "round": 1,
+  "method": "median",
+  "f": 1,
+  "base_model_hash": "0x74723bc3efaf59d897623890ae3912b9be3c4c67ccee3ffcf10b36406c722c1b",
+  "new_model_hash": "0xf8ce6a205143b6326f0f7ebc2072afbb485c5d33b50a573db2a34d167d7c6086",
+  "accepted": [
+    {
+      "worker_did": "did:web:bank-a.example#fl-worker",
+      "delta_hash": "0xf8ce6a205143b6326f0f7ebc2072afbb485c5d33b50a573db2a34d167d7c6086"
+    }
+  ],
+  "rejected": [],
+  "n_params": 9,
+  "bytes_uploaded": 36,
+  "metrics": {
+    "f1": 0.9,
+    "fpr": 0.02,
+    "eval_set": "cic-ids2017-shared-test"
+  }
+}

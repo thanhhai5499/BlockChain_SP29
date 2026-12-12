@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentchain.example/sp29/alert.schema.json",
+  "title": "Alert (consumed from SP16)",
+  "description": "Framework Alert as SP29 consumes it (handbook, Shared message schemas). Mirror only: SP16's frozen file is authoritative; if it differs, SP29 files a change request and follows SP16.",
+  "type": "object",
+  "required": ["id", "source_did", "indicator", "severity", "evidence_hash"],
+  "properties": {
+    "id": {"type": "integer", "minimum": 1},
+    "source_did": {"$ref": "_defs.schema.json#/$defs/did"},
+    "indicator": {"type": "string", "minLength": 1},
+    "severity": {"type": "integer", "minimum": 1, "maximum": 5},
+    "evidence_hash": {"$ref": "_defs.schema.json#/$defs/hash32"}
+  }
+}

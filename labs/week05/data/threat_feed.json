@@ -1,0 +1,7 @@
+{
+  "source": "consortium-feed (synthetic lab data; RFC 5737 documentation addresses)",
+  "indicators": {
+    "203.0.113.9": {"tags": ["ssh-bruteforce", "botnet"], "first_seen": "2026-10-12", "confidence": 0.9},
+    "198.51.100.23": {"tags": ["malware-distribution"], "first_seen": "2026-09-30", "confidence": 0.8}
+  }
+}

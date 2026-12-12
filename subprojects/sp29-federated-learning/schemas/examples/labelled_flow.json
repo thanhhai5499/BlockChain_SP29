@@ -1,0 +1,11 @@
+{
+  "org": "bank-a",
+  "flow_id": "f-000001",
+  "label": "PortScan",
+  "features": {
+    "Destination Port": 22,
+    "Flow Duration": 31,
+    "Total Fwd Packets": 1,
+    "Total Backward Packets": 1
+  }
+}

@@ -1,0 +1,5 @@
+numpy>=1.26
+jsonschema>=4.18
+web3[tester]>=7
+py-solc-x>=2
+pytest>=8

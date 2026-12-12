@@ -1,0 +1,270 @@
+% ===================== Section 4: Design patterns (10) ======================
+\weeksection{Contract Design Patterns}{Access control, registries, state machines, pull payments, commit-reveal, oracles, and event-driven agents.}
+
+\begin{frame}{Access control}{Who is allowed to do what?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Pattern} & \textbf{When to use} \\
+        \midrule
+        Owner (\code{Ownable}) & Prototypes; a single admin key \\
+        Role-based (\code{AccessControl}) & Several roles: registrar, auditor, pauser \\
+        Multisig ($m$-of-$n$) & High-impact admin actions \\
+        Governance + timelock & Rule changes decided by members (W6) \\
+        Membership check (\code{onlyActiveAgent}) & Authorisation via another contract \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        Apply \textbf{least privilege}: each role should be able to do only what it needs. The lab's \code{registrar} is a single address for simplicity; in the capstone it becomes a governance contract.
+      \end{keyidea}
+      \begin{attackbox}{\code{tx.origin}}
+        \footnotesize Never authorise with \code{tx.origin}, the original EOA. A malicious contract the user calls can then act in the user's name. Use \code{msg.sender}.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Registry pattern}{The \code{AgentRegistry} life cycle}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.55cm and 0.75cm,
+          st/.style={acbox,fill=acLight,minimum width=1.4cm,minimum height=0.6cm}]
+        \node[st] (none) {None};
+        \node[st,right=of none,fill=acAmber!15] (pend) {Pending};
+        \node[st,right=of pend,fill=acGreen!15] (act) {Active};
+        \node[st,below=0.9cm of act,fill=acRed!12] (sus) {Suspended};
+        \node[st,below=0.9cm of pend,fill=acGray!15] (exit) {Exited};
+        \draw[acarrow] (none) -- node[aclabel,above]{\code{register}} node[aclabel,below]{+stake} (pend);
+        \draw[acarrow] (pend) -- node[aclabel,above]{registrar} (act);
+        \draw[acarrow] (act) to[bend left=20] node[aclabel,right]{suspend} (sus);
+        \draw[acarrow] (sus) to[bend left=20] node[aclabel,left]{reactivate} (act);
+        \draw[acarrow] (act) -- node[aclabel,above,sloped]{\code{exit}} (exit);
+        \draw[acarrow] (pend) -- node[aclabel,left]{\code{exit}} (exit);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{mapping} for O(1) lookup + \textbf{array} for enumeration + \textbf{events} for indexing.
+        \item Explicit \textbf{status enum}; transitions are guarded with \code{InvalidState}.
+        \item \textbf{Stake} on registration gives Sybil resistance (Week~2).
+        \item Off-chain \textbf{metadata URI} (DID document, model card) whose hash can be checked.
+      \end{itemize}
+      \begin{projectbox}{extends to}
+        \footnotesize \SP{06} (DIDs), \SP{07} (credentials), \SP{10} (admission with attestation) and \SP{35} (model registry).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{State-machine pattern}{Make illegal states unrepresentable}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize]
+enum State { None, Open, Confirmed, Rejected }
+
+function vote(uint256 id, bool confirm) external
+    onlyActiveAgent {
+    Report storage r = reports[id];
+    require(r.state == State.Open, "not open");
+    ...
+    if (confirm && ++r.confirmations >= quorum) {
+        r.state = State.Confirmed;      // terminal
+        emit ThreatConfirmed(id, ...);
+    } else if (!confirm && ++r.rejections >= quorum) {
+        r.state = State.Rejected;       // terminal
+        emit ThreatRejected(id, ...);
+    }
+}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Each function \textbf{checks} the current state first.
+        \item Each transition is a single assignment followed by an \textbf{event}.
+        \item Terminal states never change back.
+        \item Optional: deadlines with \code{block.timestamp} (\enquote{expire after 1 h}).
+      \end{itemize}
+      \begin{keyidea}
+        Security workflows (report $\to$ review $\to$ decide $\to$ act $\to$ audit) map naturally onto contract state machines. The chain then guarantees that \textbf{no step is skipped}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Staking, escrow and pull payments}{Moving value safely}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,linerange={exitBegin-exitEnd}]{\labdir/week03/contracts/AgentRegistry.sol}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{definitionbox}{Checks-Effects-Interactions (CEI)}
+        \footnotesize (1) Check conditions, (2) update your own state, (3) only then call external contracts or send ETH.
+      \end{definitionbox}
+      \begin{definitionbox}{pull over push}
+        \footnotesize Do not loop over recipients to pay them (push). Record what each one is owed and let them \textbf{withdraw} it (pull). One failing recipient can then not block the others.
+      \end{definitionbox}
+      \begin{projectbox}{SP09}
+        \footnotesize Rewards and slashing of agents follow exactly these two patterns.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Commit-reveal}{Voting without copying}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize]
+mapping(uint256 => mapping(address => bytes32)) commits;
+
+function commit(uint256 id, bytes32 h) external {
+    require(block.timestamp < commitDeadline[id]);
+    commits[id][msg.sender] = h;
+}
+
+function reveal(uint256 id, bool v, bytes32 salt) external {
+    require(block.timestamp >= commitDeadline[id]);
+    require(keccak256(abi.encode(v, salt))
+            == commits[id][msg.sender], "bad reveal");
+    _countVote(id, msg.sender, v);
+}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{enumerate}
+        \item \textbf{Commit} phase: submit $h = H(\text{vote}\Vert\text{salt})$. Votes are hidden.
+        \item \textbf{Reveal} phase: submit vote and salt; the contract checks the hash.
+        \item Agents that do not reveal can be penalised.
+      \end{enumerate}
+      \begin{keyidea}
+        Commit-reveal gives \textbf{independence}: no agent can see or copy others' judgments before committing its own. This defends against lazy agents and front-running (Week~2, MEV).
+      \end{keyidea}
+      \begin{projectbox}{SP04}
+        \footnotesize The semantic-consensus protocol starts from commit-reveal.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Oracles}{Bringing off-chain facts on-chain}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{definitionbox}{oracle problem}
+        Contracts cannot observe the world. Whoever reports external facts (prices, weather, \textbf{network attacks}) controls the outcome. The chain's integrity guarantee ends where the oracle begins.
+      \end{definitionbox}
+      \footnotesize
+      \textbf{Approaches}
+      \begin{itemize}
+        \item Single trusted feed: simple, but a central point of failure.
+        \item \textbf{Decentralised oracle networks}: many reporters aggregated by median or vote, with stake and reputation.
+        \item \textbf{TEE-based} feeds: attested code fetches the data (Town Crier \cite{zhang2016towncrier}).
+        \item Cryptographic proofs of data origin (TLS-notary-style).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        \textbf{AI security agents are oracles.} They observe the network and report facts (\enquote{host X is scanning us}) that contracts cannot check themselves. Every defence against bad oracles (redundancy, stake, reputation, attestation, dispute periods) applies directly to \projectname.
+      \end{keyidea}
+      \centering
+      \begin{tikzpicture}[node distance=0.3cm]
+        \node[achost] (n) {network};
+        \foreach \i/\y in {1/0.7,2/0,3/-0.7}{\node[acagent,minimum size=0.55cm] (o\i) at (1.6,\y) {\tiny AI}; \draw[acarrow] (n) -- (o\i);}
+        \node[acblockhl,minimum width=1.6cm] (c) at (3.6,0) {aggregate\\\tiny quorum};
+        \foreach \i in {1,2,3}{\draw[acmsg] (o\i) -- (c);}
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Event-driven agents}{The \projectname{} control loop}
+  \centering
+  \begin{tikzpicture}[node distance=0.6cm and 0.9cm]
+    \node[acagent,minimum size=1.1cm] (s) {Sentinel\\[-2pt]\tiny agent};
+    \node[acblockhl,right=of s,minimum width=2.2cm] (tr) {ThreatReport\\\tiny \code{report()}};
+    \node[acagent,right=of tr,minimum size=1.1cm] (an) {Analyst\\[-2pt]\tiny agents};
+    \node[acblockhl,below=0.9cm of tr,minimum width=2.2cm] (pb) {Playbook\\\tiny contract};
+    \node[acagent,left=of pb,minimum size=1.1cm] (rs) {Responder\\[-2pt]\tiny agent};
+    \node[achost,right=of pb,minimum width=1.6cm,minimum height=0.8cm] (fw) {firewall / SDN};
+    \draw[acflow] (s) -- node[aclabel,above]{tx} (tr);
+    \draw[acmsg] (tr) -- node[aclabel,above]{event} (an);
+    \draw[acflow] (an.south) |- node[aclabel,pos=0.25,right]{\code{vote()} txs} ($(tr.south)+(0.3,-0.15)$);
+    \draw[acmsg] (tr) -- node[aclabel,right]{\code{ThreatConfirmed}} (pb);
+    \draw[acmsg] (pb) -- node[aclabel,above]{event} (rs);
+    \draw[acflow] (rs) to[bend right=35] node[aclabel,below]{enforce} (fw);
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{enumerate}
+        \item A sentinel detects an anomaly and calls \code{report()}.
+        \item Analysts receive the event, investigate, and vote.
+        \item On quorum, \code{ThreatConfirmed} triggers the playbook.
+        \item A responder enforces the action and reports the result, which is audited.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Contracts hold the \textbf{rules and state}; agents provide \textbf{perception and action}. Neither can act alone, and every step is on the record.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Time, randomness and loops}{Three classic traps}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{attackbox}{time}
+        \footnotesize \code{block.timestamp} is set by the block producer within protocol limits. Fine for deadlines measured in minutes; never use it as a source of randomness or for second-level precision.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{attackbox}{randomness}
+        \footnotesize Anything computed on-chain is predictable by the block producer (\code{blockhash}, timestamps). Use commit-reveal, VRFs or RANDAO for unbiased committee selection (\SP{13}, \SP{20}).
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{attackbox}{loops}
+        \footnotesize A loop over a growing array (\eg every agent) will eventually exceed the block gas limit and become \textbf{uncallable}. Use pagination, per-user accounting or off-chain computation with on-chain checks.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+  \begin{keyidea}
+    A contract must remain usable \textbf{for every possible state} it can reach, including the state with 10\,000 agents and 1 million reports.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Contract design patterns}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Least-privilege access control; \code{msg.sender}, never \code{tx.origin}.
+        \item Registries = mapping + list + events + explicit status.
+        \item Workflows as \textbf{state machines} with guarded transitions.
+        \item Move value with \textbf{CEI} and \textbf{pull payments}.
+        \item \textbf{Commit-reveal} for independent votes.
+        \item Agents are \textbf{oracles}; contracts and agents form an event-driven loop.
+        \item Beware of timestamps, on-chain randomness and unbounded loops.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Draw the state machine of a \enquote{response action} (proposed, approved, executed, rolled back).
+          \item Why is \code{blockhash} a bad way to pick reviewers?
+          \item How does pull-over-push prevent DoS?
+          \item Which oracle-defence ideas apply to LLM agents?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

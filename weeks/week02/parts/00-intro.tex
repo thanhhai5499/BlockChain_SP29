@@ -1,0 +1,96 @@
+% ===================== Week 2 -- opening frames (6) =========================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\studyguide{9--11 hours (slides 4 h, readings 3 h, lab 3 h)}
+  {Week 1 (hashes, signatures, blocks, P2P), basic probability, Python \code{asyncio}}
+  {3 hours --- simulate PBFT with Byzantine replicas (\code{labs/week02})}
+
+\begin{frame}{Learning objectives}{What you should be able to do after this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{enumerate}
+        \item \textbf{Define} consensus and state machine replication, and the failure and timing models used to analyse them.
+        \item \textbf{Explain} FLP, CAP and the $n\ge3f+1$ bound, and what each means for system design.
+        \item \textbf{Trace} the message flow of Raft, PBFT, Tendermint and HotStuff, and compare their complexity and finality.
+        \item \textbf{Analyse} Nakamoto and proof-of-stake consensus, including selfish mining, 51\%, long-range and nothing-at-stake attacks.
+        \item \textbf{Implement and measure} a PBFT simulation with crashed and equivocating replicas.
+        \item \textbf{Justify} a consensus design for a network of AI agents, some of which may be compromised.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{keyidea}
+        Consensus is \textbf{agreement on an order} among parties that cannot fully trust the network or each other. Every blockchain is a state machine replicated by such a protocol.
+      \end{keyidea}
+      \begin{notebox}{Assessment hook}
+        The lab code is the starting point for \SP{03} (reputation-weighted BFT) and \SP{04} (semantic consensus for LLM outputs).
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Where we are in the course}{Week 2 of 6}
+  \centering
+  \vspace{0.4cm}
+  \coursemap{2}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{Last week:} the \emph{data} and \emph{network} layers: hashes, Merkle trees, signatures, blocks and gossip.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{This week:} the \emph{consensus} layer, the part that decides \emph{which} block is next when nodes disagree, crash or lie.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Roadmap of this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \tableofcontents[hideallsubsections]
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{plainbox}
+        \textbf{Reading order}\par
+        Section 1 gives the vocabulary for the rest of the course; do not skip it. Sections 2--4 cover the three families of protocols (classical BFT, Nakamoto, proof-of-stake). Section 5 looks at consensus from the attacker's side.
+      \end{plainbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Motivation: 40 agents, some of them hacked}{Why consensus is the heart of \projectname}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Forty security agents watch a network. Agent 7 reports \enquote{IP 203.0.113.9 is attacking us; block it}.
+      \begin{itemize}
+        \item Some agents \textbf{crash} or lose connectivity.
+        \item Some are \textbf{compromised} (prompt-injected, stolen keys) and lie on purpose.
+        \item Some LLM agents \textbf{hallucinate}: honest, but wrong.
+        \item Messages are \textbf{delayed} or reordered by the very attack being fought.
+      \end{itemize}
+      \begin{keyidea}
+        The honest agents must still \textbf{agree} on (i) what was reported, (ii) in which order, and (iii) which action to take, with no one in charge.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.9]
+        \foreach \i in {0,...,9}{
+          \pgfmathsetmacro{\ang}{90+36*\i}
+          \ifnum\i=3 \node[acbad,minimum size=0.6cm] (a\i) at (\ang:1.9) {\tiny bad};
+          \else\ifnum\i=7 \node[acbad,minimum size=0.6cm] (a\i) at (\ang:1.9) {\tiny bad};
+          \else\ifnum\i=5 \node[acnode,minimum size=0.6cm,fill=acGray!25,draw=acGray] (a\i) at (\ang:1.9) {\tiny off};
+          \else \node[acagent,minimum size=0.6cm] (a\i) at (\ang:1.9) {\tiny AI};
+          \fi\fi\fi}
+        \node[acblockhl,minimum width=1.4cm,minimum height=0.8cm] (c) at (0,0) {\scriptsize agreed\\[-1pt]\scriptsize log};
+        \foreach \i in {0,1,2,4,6,8,9}{\draw[acmsg] (a\i) -- (c);}
+        \draw[acbadmsg] (a3) -- (c); \draw[acbadmsg] (a7) -- (c);
+      \end{tikzpicture}
+      \par\scriptsize\textcolor{acGray}{Honest (teal), Byzantine (red), crashed (grey). Can the honest ones still agree?}
+    \end{column}
+  \end{columns}
+\end{frame}

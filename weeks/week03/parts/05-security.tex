@@ -1,0 +1,240 @@
+% ===================== Section 5: Security and platforms (10) ===============
+\weeksection{Contract Security and Other Platforms}{Reentrancy, access-control and initialisation bugs, front-running, DoS, arithmetic; analysis tools; Fabric, Cosmos SDK and Substrate.}
+
+\begin{frame}{Why contract security is different}{Public, immutable, and holding value}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{Public}: attackers can read and simulate your code and state at leisure.
+        \item \textbf{Immutable}: you cannot hot-patch a deployed bug.
+        \item \textbf{Adversarial callers}: any contract can call yours, with any input and in any order.
+        \item \textbf{Composable}: your contract inherits the bugs of every contract it calls.
+      \end{itemize}
+      \begin{attackbox}{The DAO (2016)}
+        \footnotesize A reentrancy bug let an attacker drain about 3.6 million ETH from \enquote{The DAO} investment contract. Ethereum hard-forked to reverse it, and the community split (Ethereum vs Ethereum Classic) \cite{atzei2017survey}.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        For \projectname{} the stakes are not only money. A bug in the playbook or registry contract can let an attacker \textbf{switch off the defenders} or \textbf{turn them against the network} (\enquote{isolate the CEO's laptop}).
+      \end{keyidea}
+      \begin{notebox}{Reference}
+        The SWC registry \cite{swcregistry} and the survey by Atzei \etal{} \cite{atzei2017survey} catalogue known weakness classes.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Reentrancy}{Calling out before updating state}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize]
+// VULNERABLE
+function exit() external {
+    uint256 amount = agents[msg.sender].stake;
+    (bool ok, ) = msg.sender.call{value: amount}("");
+    require(ok);
+    agents[msg.sender].stake = 0;   // too late!
+}
+\end{lstlisting}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acblock,minimum width=1.7cm] (v) {Registry};
+        \node[acblockbad,right=1.4cm of v,minimum width=1.7cm] (a) {Attacker\\\tiny \code{receive()}};
+        \draw[acflow] (v) to[bend left=20] node[aclabel,above]{send stake} (a);
+        \draw[acbadmsg] (a) to[bend left=20] node[aclabel,below]{\code{exit()} again} (v);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      The attacker's \code{receive()} function calls \code{exit()} again \emph{before} \code{stake = 0} executes, and is paid repeatedly.
+      \begin{examplebox}{fixes}
+        \footnotesize
+        \begin{enumerate}
+          \item \textbf{CEI}: set \code{stake = 0} before the call (as in the lab).
+          \item A \textbf{reentrancy guard} (mutex modifier).
+          \item \textbf{Pull payments} with minimal external calls.
+        \end{enumerate}
+      \end{examplebox}
+      \begin{labbox}{exercise}
+        \footnotesize Write \code{Attacker.sol}, swap the two lines in \code{exit()}, and drain the registry. Then restore CEI and show the attack fails.
+      \end{labbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Access control and initialisation bugs}{The most common root cause of losses}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Missing modifier}: an admin function left \code{public}.
+        \item \textbf{Unprotected initialiser}: proxies use \code{initialize()} instead of constructors; if anyone can call it, anyone can become owner.
+        \item \textbf{Self-destructible libraries}: in 2017 a user triggered the initialiser of the Parity multisig \emph{library} and then destroyed it, freezing over 500\,000 ETH in wallets that depended on it.
+        \item \textbf{Authorisation via \code{tx.origin}} (Section~4).
+        \item \textbf{Signature replay}: an off-chain signature accepted twice or on another chain (no nonce or \code{chainId}).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        Write an \textbf{access-control matrix} (function $\times$ role) and test \emph{every} cell, including the \enquote{should revert} cells.
+      \end{keyidea}
+      \begin{projectbox}{agent signatures}
+        \footnotesize Agents will submit \emph{off-chain signed} verdicts aggregated by a relayer (\SP{12}). Include the domain (EIP-712: contract, \code{chainId}), a nonce and an expiry in every signed message.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Front-running and oracle manipulation}{Exploiting order and inputs}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{front-running}
+        \footnotesize Pending transactions are visible. An attacker copies or pre-empts them with a higher fee, \eg to submit the \enquote{first correct report} and claim its reward.\par
+        \textbf{Mitigation:} commit-reveal; reward the \emph{earliest commit}, not the earliest reveal.
+      \end{attackbox}
+      \begin{attackbox}{timestamp dependence}
+        \footnotesize Producers can skew \code{block.timestamp} slightly. Do not let rewards depend on second-level timing.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{oracle manipulation}
+        \footnotesize DeFi contracts that read spot prices from one pool were drained by flash-loan price manipulation inside a single transaction.\par
+        \textbf{Agent analogue:} an attacker crafts network traffic or logs that \emph{look} malicious and manipulates agents into blocking a legitimate service. This is a denial of service through the defenders themselves.
+      \end{attackbox}
+      \begin{projectbox}{SP20 / SP31}
+        \footnotesize Require independent evidence from several agents, and screen inputs for injection before an agent reasons about them.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Denial of service and gas griefing}{Making a contract unusable}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Attack} & \textbf{Defence} \\
+        \midrule
+        Grow an array until loops exceed the block gas limit & Bounded structures, pagination \\
+        Recipient reverts in \code{receive()} so batch payouts fail & Pull payments \\
+        Spam cheap reports to flood reviewers & Stake per report, rate limits, reputation thresholds \\
+        Leave commit-reveal rounds unrevealed & Deadlines + penalties \\
+        Return huge data to the caller & Limit returndata copy \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        On a security chain, \textbf{availability is a security property}. If an attacker can flood \code{ThreatReport} with fake reports, real ones drown, which is an alert-fatigue attack.
+      \end{keyidea}
+      \begin{labbox}{exercise}
+        \footnotesize Add a per-agent rate limit (at most $k$ open reports per agent) to \code{ThreatReport} and test it.
+      \end{labbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Arithmetic and logic errors}{Small mistakes, large consequences}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Overflow/underflow}: checked by default since Solidity 0.8 (reverts), but \code{unchecked \{\}} blocks and older code are not.
+        \item \textbf{Precision}: integers only. Multiply before dividing; beware of rounding in reward splits.
+        \item \textbf{Off-by-one quorums}: \code{>} versus \code{>=}. In the lab, what is the smallest number of votes that confirms a report?
+        \item \textbf{Default values}: an unknown key returns zero (Section~2).
+        \item \textbf{Enum ordering}: changing enum order in an upgrade changes stored meanings.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{examplebox}{reward split}
+        \footnotesize\ttfamily
+        reward * 1 / 3 * 3 \ \ != reward\\
+        reward * weight / totalWeight \ \ \normalfont(better)
+      \end{examplebox}
+      \begin{keyidea}
+        Write the \textbf{invariants} in plain English first, \eg \enquote{the total stake held equals the contract balance}. Then turn each one into a test.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Security tooling and audits}{Defence in depth for code}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X l@{}}
+    \toprule
+    \textbf{Technique} & \textbf{Tools} & \textbf{Finds} & \textbf{Cost} \\
+    \midrule
+    Static analysis & Slither \cite{feist2019slither} & Reentrancy, unprotected functions, shadowing, bad patterns & Seconds \\
+    Symbolic execution & Mythril; Oyente \cite{luu2016making} & Reachable bad states, assertion failures & Minutes \\
+    Fuzzing / invariants & Echidna, Foundry & Invariant violations on random sequences of calls & Minutes--hours \\
+    Formal verification & SMTChecker, Certora & Proofs that properties hold for all inputs & Days \\
+    Manual review / audit & Peer review, external auditors & Logic and economic flaws, wrong specifications & Weeks \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Tools find \emph{known patterns}. Only a clear \textbf{specification} lets reviewers find \emph{logic} errors.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{CI gate}
+        \footnotesize In the capstone, every pull request to the contracts repository runs Slither and the test suite in CI (\SP{40}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Beyond Ethereum: other contract platforms}{Choosing an execution environment}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X X X@{}}
+    \toprule
+    & \textbf{Ethereum / EVM (Besu)} & \textbf{Hyperledger Fabric} \cite{androulaki2018fabric} & \textbf{Cosmos SDK} \cite{kwon2016cosmos} & \textbf{Substrate} \\
+    \midrule
+    Language & Solidity, Vyper & Go, Java, JS chaincode & Go modules & Rust pallets \\
+    Model & Order-execute & \textbf{Execute-order-validate} (endorsement) & App-specific chain over ABCI & App-specific runtime \\
+    Consensus & PoS, or QBFT/IBFT (permissioned) & Raft or BFT orderers & CometBFT & BABE + GRANDPA \\
+    Identity & Keys & X.509 certificates (MSP) & Keys & Keys \\
+    Privacy & Public by default & Channels, private data collections & Separate chains & Separate chains \\
+    Strength & Tooling, ecosystem & Enterprise privacy, endorsement policies & Sovereignty, IBC interop & Flexibility, upgrades \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    \projectname{} uses the \textbf{EVM on Besu QBFT}: the richest tooling, Python support, and permissioned BFT finality. Fabric's \emph{endorsement policies} (\enquote{2 of 3 organisations must sign}) are a useful design idea to borrow for response playbooks.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Contract security and platforms}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Contracts are public, immutable, adversarially called and composable.
+        \item Reentrancy: use CEI, guards and pull payments.
+        \item Most losses come from \textbf{access control} and initialisation bugs.
+        \item Ordering and inputs can be manipulated: front-running, oracle and \emph{agent} manipulation.
+        \item Availability is security: avoid unbounded work and spam vectors.
+        \item Layer the tools: static analysis, fuzzing, formal methods and human review.
+        \item Fabric, Cosmos and Substrate offer different trade-offs; we use the EVM on QBFT.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why does CEI prevent reentrancy?
+          \item Give an \emph{agent-world} example of oracle manipulation.
+          \item Which DoS vector exists in a contract that loops over \code{agentList}?
+          \item What does Fabric's execute-order-validate model change compared with the EVM?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

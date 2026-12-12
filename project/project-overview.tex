@@ -1,0 +1,540 @@
+% ===========================================================================
+% project-overview.tex -- the big project, at a glance (beamer)
+%   A blockchain that governs, makes policy, and constrains AgentMCP-style agents.
+% ===========================================================================
+\documentclass[aspectratio=169,10pt,t]{beamer}
+\input{preamble}
+\usetheme{AgentChain}
+
+\title[Project Overview]{\projectname{} --- Project Overview}
+\subtitle{A blockchain that governs, makes policy, and constrains agents}
+\author{\courseinstructor}
+\institute{\courseuniversity}
+\date{\courseterm}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The big project at a glance}{One system, three jobs for the ledger}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \small
+      \textbf{Vision.} A \term{permissioned blockchain} on which
+      \term{LLM agents} --- each an AgentMCP-style
+      \emph{perceive $\to$ evaluate utility $\to$ act $\to$ learn} agent ---
+      operate as the \textbf{nodes} of the chain.
+      \begin{itemize}\footnotesize
+        \item The ledger is not a database: it is the \textbf{authority} that
+          decides what agents \emph{may} do.
+        \item \textbf{Humans govern the rules; agents operate} the system.
+        \item No single agent, organisation or human must be trusted for the
+          system to behave correctly.
+      \end{itemize}
+      \begin{keyidea}
+        After \textbf{5 weeks}, the \textbf{20 main sub-projects} integrate into
+        one working, measured end-to-end demonstrator.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{notebox}{The deliverable}
+        \footnotesize
+        \begin{itemize}
+          \item A \textbf{framework} (shared schemas, contracts, SDK, testbed,
+            CI) that makes all 40 sub-projects interoperate.
+          \item \textbf{40 sub-projects} in 8 work packages; \textbf{20 are
+            MAIN} (one student each, mandatory) and 20 are extensions.
+          \item Every week: each student \textbf{reports once} and
+            \textbf{contributes} a merge to the integration.
+        \end{itemize}
+      \end{notebox}
+      \begin{projectbox}{reference}
+        \footnotesize \code{labs/week06} is the mini reference implementation
+        of the main spine (sentinel $\to$ analysts $\to$ consensus $\to$
+        playbook $\to$ responder).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Three jobs for the blockchain}{Govern \,$\cdot$\, make policy \,$\cdot$\, constrain}
+  \vspace{-0.4cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.33\textwidth}
+      \begin{notebox}{\textbf{1. Govern}}
+        \footnotesize
+        \begin{itemize}
+          \item Who is a node; organisations and roles.
+          \item Committees, voting, quorum, delegated control.
+          \item Multi-party \textbf{breakers} to stop the system.
+          \item Humans set and change the rules; agents run them.
+        \end{itemize}
+      \end{notebox}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \begin{notebox}{\textbf{2. Make policy}}
+        \footnotesize
+        \begin{itemize}
+          \item Policies are \textbf{code on-chain}, versioned.
+          \item Lifecycle: \emph{propose $\to$ review $\to$ vote $\to$ enact
+            $\to$ amend $\to$ sunset}.
+          \item \code{evaluate(action, context) $\to$ allow/deny}.
+          \item Every verdict is recorded and auditable.
+        \end{itemize}
+      \end{notebox}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \begin{notebox}{\textbf{3. Constrain agents}}
+        \footnotesize
+        \begin{itemize}
+          \item Capability \textbf{scoping} + admission
+            (credential + stake + attestation).
+          \item \textbf{Stake \& slashing} for misbehaviour.
+          \item \textbf{Tiered} action approval (optimistic $\to$ committee
+            $\to$ human consent).
+          \item Append-only \textbf{audit trail} of every act.
+        \end{itemize}
+      \end{notebox}
+    \end{column}
+  \end{columns}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    An agent may act \textbf{only} within its granted, policy-compliant
+    capability --- and every act is recorded, weighted, and reversible where
+    the policy allows.
+  \end{keyidea}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The agent model}{Same as AgentMCP: a utility-based agent with a causal loop}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      Every agent runs the same cycle (Russell \& Norvig, Fig.~2.14; Pearl-style
+      causal model that learns online):
+      \vspace{0.2cm}
+      \begin{center}
+      \begin{tikzpicture}[node distance=0.2cm,
+        st/.style={acblock, minimum width=3.1cm, minimum height=0.8cm}]
+        \node[st] (p) {Perceive shared state};
+        \node[st, below=of p] (u) {Evaluate utility of \emph{allowed} actions};
+        \node[st, below=of u] (a) {Choose \& act (gated)};
+        \node[st, below=of a] (o) {Observe outcome};
+        \node[st, below=of o] (l) {Update causal model};
+        \draw[acflow] (p) -- (u); \draw[acflow] (u) -- (a);
+        \draw[acflow] (a) -- (o); \draw[acflow] (o) -- (l);
+        \draw[acmsg] (l.west) to[bend left=55] node[left,font=\tiny]{learn} (p.west);
+      \end{tikzpicture}
+      \end{center}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize\textbf{The blockchain wraps the loop:}\par\smallskip
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{AgentMCP concept} & \textbf{Blockchain mechanism} \\
+        \midrule
+        Project (agents + goal) & The governed system (chain + policy) \\
+        Agent (perceive$\to$act) & A node running the agent above \\
+        Action under policy & Action gated by the \emph{constraint enforcer} \\
+        Causal network (learning) & \emph{Reputation ledger} + outcome feedback \\
+        \code{plan\_spec}/\code{plan\_gate} & \emph{Policy query} + \emph{approval tier} \\
+        Verifier / audit & \emph{Audit trail} + dispute window \\
+        \bottomrule
+      \end{tabularx}
+      \vspace{0.15cm}
+      \begin{keyidea}
+        The chain is the \textbf{memory, the gate, and the score} of the agent
+        system --- perception is shared state, action is policy-checked,
+        learning is on-chain reputation.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{System architecture}{Five layers; the ledger sits underneath everything}
+  \begin{center}
+  \begin{tikzpicture}[node distance=0.32cm]
+    \node[aclayer=acNavy, minimum width=11.4cm, minimum height=0.7cm] (env)
+      {\textbf{Protected environment} --- the test network, its data and users};
+    \node[aclayer=acTeal, minimum width=11.4cm, minimum height=0.7cm, below=of env] (ag)
+      {\textbf{Agents} (AgentMCP-style): sentinel, analysts, responder, red-team, \dots};
+    \node[aclayer=acPurple, minimum width=11.4cm, minimum height=0.7cm, below=of ag] (gd)
+      {\textbf{Constraint \& policy layer}: guardrail enforcer $\cdot$ approval tiers $\cdot$ audit trail};
+    \node[aclayer=acBlue, minimum width=11.4cm, minimum height=0.7cm, below=of gd] (gv)
+      {\textbf{Governance \& consensus}: committees $\cdot$ voting $\cdot$ judgment consensus $\cdot$ reputation};
+    \node[aclayer=acNavyLight, minimum width=11.4cm, minimum height=0.7cm, below=of gv] (ch)
+      {\textbf{Permissioned blockchain (QBFT)}: shared state $\cdot$ commitments $\cdot$ policy $\cdot$ records};
+    \draw[acflow] (env.south) -- (ag.north) node[midway,right,font=\tiny]{events / alerts};
+    \draw[acflow] (ag.south) -- (gd.north) node[midway,right,font=\tiny]{action requests};
+    \draw[acflow] (gd.south) -- (gv.north) node[midway,right,font=\tiny]{votes / decisions};
+    \draw[acflow] (gv.south) -- (ch.north) node[midway,right,font=\tiny]{transactions};
+    \draw[acmsg] (ch.east) to[bend left=22] node[right,font=\tiny,align=center]{state, policy,\\reputation} (ag.east);
+  \end{tikzpicture}
+  \end{center}
+  \begin{keyidea}
+    Nothing an agent does reaches the protected environment without passing the
+    \textbf{constraint \& policy layer} --- and every decision is written to the
+    \textbf{ledger}.
+  \end{keyidea}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The 40 sub-projects}{8 work packages $\times$ 5 --- 20 MAIN, 20 extension}
+  \vspace{-0.5cm}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \WP{1} \textbf{Chain infrastructure} &
+          \textbf{01}\ \textcolor{acTeal}{\textbf{QBFT network}} $\cdot$
+          \textbf{02}\ \textcolor{acTeal}{\textbf{agent SDK}} $\cdot$
+          \textbf{03}\ \textcolor{acTeal}{\textbf{rep-weighted BFT}} $\cdot$
+          \textbf{04}\ \textcolor{acGray}{semantic consensus} $\cdot$
+          \textbf{05}\ \textcolor{acGray}{evidence anchoring} \\
+        \WP{2} \textbf{Identity, trust, incentives} &
+          \textbf{06}\ \textcolor{acTeal}{\textbf{agent DIDs}} $\cdot$
+          \textbf{07}\ \textcolor{acTeal}{\textbf{capability credentials}} $\cdot$
+          \textbf{08}\ \textcolor{acTeal}{\textbf{reputation}} $\cdot$
+          \textbf{09}\ \textcolor{acGray}{staking \& slashing} $\cdot$
+          \textbf{10}\ \textcolor{acGray}{admission + attestation} \\
+        \WP{3} \textbf{Agent runtime} &
+          \textbf{11}\ \textcolor{acTeal}{\textbf{agent runtime}} $\cdot$
+          \textbf{12}\ \textcolor{acTeal}{\textbf{secure messaging}} $\cdot$
+          \textbf{13}\ \textcolor{acGray}{task market} $\cdot$
+          \textbf{14}\ \textcolor{acGray}{verified knowledge base} $\cdot$
+          \textbf{15}\ \textcolor{acGray}{verifiable inference} \\
+        \WP{4} \textbf{Detection agents} &
+          \textbf{16}\ \textcolor{acTeal}{\textbf{network IDS}} $\cdot$
+          \textbf{17}\ \textcolor{acGray}{log analysis} $\cdot$
+          \textbf{18}\ \textcolor{acGray}{phishing/URL} $\cdot$
+          \textbf{19}\ \textcolor{acGray}{malware triage} $\cdot$
+          \textbf{20}\ \textcolor{acTeal}{\textbf{collaborative validation}} \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \WP{5} \textbf{Intel \& response} &
+          \textbf{21}\ \textcolor{acTeal}{\textbf{STIX/IoC registry}} $\cdot$
+          \textbf{22}\ \textcolor{acTeal}{\textbf{SOAR playbooks}} $\cdot$
+          \textbf{23}\ \textcolor{acTeal}{\textbf{SDN/firewall}} $\cdot$
+          \textbf{24}\ \textcolor{acGray}{vulnerability \& patch} $\cdot$
+          \textbf{25}\ \textcolor{acGray}{deception} \\
+        \WP{6} \textbf{Data \& privacy} &
+          \textbf{26}\ \textcolor{acGray}{integrity monitoring} $\cdot$
+          \textbf{27}\ \textcolor{acTeal}{\textbf{ABAC policy}} $\cdot$
+          \textbf{28}\ \textcolor{acGray}{ZK evidence sharing} $\cdot$
+          \textbf{29}\ \textcolor{acGray}{federated learning} $\cdot$
+          \textbf{30}\ \textcolor{acGray}{PII redaction / DLP} \\
+        \WP{7} \textbf{Safety \& robustness} &
+          \textbf{31}\ \textcolor{acTeal}{\textbf{injection guard}} $\cdot$
+          \textbf{32}\ \textcolor{acGray}{Byzantine agent detect} $\cdot$
+          \textbf{33}\ \textcolor{acGray}{red-team agent} $\cdot$
+          \textbf{34}\ \textcolor{acTeal}{\textbf{audit trail}} $\cdot$
+          \textbf{35}\ \textcolor{acGray}{model \& prompt registry} \\
+        \WP{8} \textbf{Governance \& integration} &
+          \textbf{36}\ \textcolor{acTeal}{\textbf{DAO governance}} $\cdot$
+          \textbf{37}\ \textcolor{acTeal}{\textbf{testbed}} $\cdot$
+          \textbf{38}\ \textcolor{acTeal}{\textbf{benchmarks}} $\cdot$
+          \textbf{39}\ \textcolor{acGray}{scaling} $\cdot$
+          \textbf{40}\ \textcolor{acTeal}{\textbf{integration \& demo}} \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+  \end{columns}
+  \vspace{0.1cm}
+  {\footnotesize \textcolor{acTeal}{\textbf{teal}} = \textbf{MAIN} (mandatory,
+  one student each, integrates into the demo) \qquad
+  \textcolor{acGray}{\textbf{gray}} = \textbf{extension} (optional).}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The 20 MAIN spine}{What integrates into the end-to-end demonstrator}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \vspace{-0.2cm}
+      \begin{center}
+      \begin{tikzpicture}[node distance=0.24cm,
+        sb/.style={acblock, minimum width=2.95cm, minimum height=0.68cm}]
+        \node[sb] (d) {\SP{16}\ Network IDS (detect)};
+        \node[sb, below=of d] (v) {\SP{20}\ Collaborative validation};
+        \node[sb, below=of v] (c) {\SP{03}\ Reputation-weighted BFT};
+        \node[sb, below=of c] (r) {\SP{22}\ Playbook $\to$ \SP{23} SDN};
+        \node[sb, draw=acGreen, below=of r] (i) {\SP{40}\ Integration \& demo};
+        \draw[acflow] (d) -- (v); \draw[acflow] (v) -- (c);
+        \draw[acflow] (c) -- (r); \draw[acflow] (r) -- (i);
+        % cross-cutting governance/policy box
+        \node[sb, draw=acTeal, right=0.45cm of c, minimum width=3.35cm,
+          align=center] (x)
+          {\SP{36}\ governance \,$\cdot$\, \SP{27} policy \\
+           \SP{08} reputation \,$\cdot$\, \SP{34} audit};
+        \draw[acmsg] (x.west) -- (c.east);
+        \draw[acmsg] (x.west) -- (r.east);
+      \end{tikzpicture}
+      \end{center}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \footnotesize
+      \textbf{The 20 main sub-projects, by work package:}\par\smallskip
+      \begin{itemize}\scriptsize
+        \item \WP{1}: \SP{1} \SP{2} \SP{3}
+        \item \WP{2}: \SP{6} \SP{7} \SP{8}
+        \item \WP{3}: \SP{11} \SP{12}
+        \item \WP{4}: \SP{16} \SP{20}
+        \item \WP{5}: \SP{21} \SP{22} \SP{23}
+        \item \WP{6}: \SP{27}
+        \item \WP{7}: \SP{31} \SP{34}
+        \item \WP{8}: \SP{36} \SP{37} \SP{38} \SP{40}
+      \end{itemize}
+      \vspace{0.15cm}
+      \begin{keyidea}
+        \SP{40} (integration lead) assembles the spine; \SP{37} (testbed) and
+        \SP{38} (benchmarks) provide the shared harness and baselines. The 20 extensions
+        \emph{plug into} this spine.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The integration framework}{How 40 sub-projects work together}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small\textbf{1. Shared message schemas} (the integration contract)
+      \begin{itemize}\footnotesize
+        \item \code{Alert}, \code{Commitment}/\code{Vote}, \code{Decision},
+          \code{ActionRequest}, \code{ActionResult}
+        \item \code{PolicyQuery}/\code{PolicyVerdict}, \code{ReputationEvent},
+          \code{AgentRegistration}, \code{Credential}
+      \end{itemize}
+      \small\textbf{2. Reference contracts \& interfaces}
+      \begin{itemize}\footnotesize
+        \item in the labs: \code{AgentRegistry}, \code{ThreatReport} (W3);
+          \code{AlertConsensus}, \code{ResponsePlaybook} (W6)
+        \item interfaces to standardise: \code{IAgentRegistry},
+          \code{IResponsePlaybook}, \code{IReputation}, \code{IPolicyEngine},
+          \code{IAuditLog}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small\textbf{3. Agent SDK} (Python)
+      \begin{itemize}\footnotesize
+        \item read shared state, transact, query policy, submit a
+          \emph{commitment bound to the voter}, execute a gated action
+        \item reference: \code{labs/week06/agentchain.py}
+      \end{itemize}
+      \small\textbf{4. Testbed + CI}
+      \begin{itemize}\footnotesize
+        \item in-process EVM for fast dev; local QBFT network for integration
+        \item every sub-project \textbf{builds against the framework} and
+          passes a \textbf{WP integration test}
+      \end{itemize}
+      \vspace{0.1cm}
+      \begin{keyidea}
+        \textbf{Your component matters only if it integrates.} Honour the
+        shared schemas and contract interfaces \emph{from day one}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Five weeks, four milestones}{A standalone project phase}
+  \vspace{-0.4cm}
+  \begin{center}
+  \begin{tikzpicture}[x=1.2cm,y=0.55cm]
+    \foreach \w in {1,...,5}{\node[font=\tiny\bfseries] at (\w-0.5,0.7) {W\w};}
+    \draw[acGray!40] (0.3,0.35) -- (5.7,0.35);
+    \foreach \y/\s/\e/\t/\c in {
+        0/0.3/1.9/{design doc + interfaces frozen $\cdot$ \textbf{M1}}/acTeal,
+        -1/1.1/2.7/{core component + unit tests}/acBlue,
+        -2/1.9/3.5/{MVP + first integration $\cdot$ \textbf{M2}}/acPurple,
+        -3/2.7/4.3/{hardening + evaluation $\cdot$ \textbf{M3}}/acAmber,
+        -4/3.5/5.7/{final demo + paper + presentation $\cdot$ \textbf{M4}}/acGreen}{
+      \fill[\c!28] (\s-0.5,\y) rectangle (\e-0.5,\y-0.72);
+      \draw[\c] (\s-0.5,\y) rectangle (\e-0.5,\y-0.72);
+      \node[anchor=west,font=\tiny] at (\e-0.35,\y-0.36) {\t};}
+  \end{tikzpicture}
+  \end{center}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{M1} (end W1): design doc + interfaces \emph{frozen}.
+        \item \textbf{M2} (end W3): MVP integrated with a neighbour.
+        \item \textbf{M3} (end W4): hardened + evaluated against baselines.
+        \item \textbf{M4} (end W5): full-system demo + paper.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{notebox}{Adapt to your term}
+        \footnotesize Instructors may stretch or compress weeks, but keep the
+        \emph{order} of the milestones and the weekly report+contribution
+        rhythm.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The weekly rhythm}{Every week: work $\to$ report once $\to$ contribute}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \vspace{-0.2cm}
+      \begin{center}
+      \begin{tikzpicture}[node distance=0.4cm,
+        wb/.style={acblock, minimum width=3.3cm, minimum height=0.9cm}]
+        \node[wb] (w) {Work on your sub-project};
+        \node[wb, draw=acAmber, below=of w] (r) {\textbf{Report once} (progress)};
+        \node[wb, draw=acTeal, below=of r] (c) {\textbf{Contribute} (merge to integration)};
+        \draw[acflow] (w) -- (r); \draw[acflow] (r) -- (c);
+        \draw[acmsg] (c.south) to[bend left=40] node[below,font=\tiny]{next week} (w.south);
+      \end{tikzpicture}
+      \end{center}
+      \begin{itemize}\footnotesize
+        \item One \textbf{report} per week per student (see handbook template).
+        \item One \textbf{contribution} per week: a merge that keeps CI green.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{plainbox}
+        \footnotesize\textbf{Weekly report (once)}
+        \begin{enumerate}\scriptsize
+          \item \textbf{Done} since last week (with the merge/contribution).
+          \item \textbf{Next} week's plan (tied to your task list).
+          \item \textbf{Blockers} / risks / help needed.
+          \item \textbf{Integration} status: which interfaces, which
+            neighbour, CI green?
+        \end{enumerate}
+      \end{plainbox}
+      \begin{keyidea}
+        The report is \emph{evidence}, not narrative: it points at a merge and
+        a green CI run.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Grading}{Per student, per sub-project}
+  \begin{center}
+  \begin{tikzpicture}[node distance=0.2cm]
+    \foreach \i/\v/\lab/\c in {
+        1/15/design \& interfaces/acTeal,
+        2/35/implementation/acBlue,
+        3/20/testing \& evaluation/acPurple,
+        4/15/integration/acAmber,
+        5/15/report \& presentation/acGreen}
+      {}
+    % horizontal stacked bar
+    \def\tot{0}
+    \foreach \v/\lab/\c in {15/design/acTeal,35/implementation/acBlue,
+        20/testing+eval/acPurple,15/integration/acAmber,15/report+talk/acGreen}{%
+      \pgfmathsetlengthmacro{\seg}{\v/100*11cm}
+      \pgfmathsetlengthmacro{\off}{\tot/100*11cm}
+      \fill[\c] (\off,0) rectangle ++(\seg,0.9);
+      \draw[white,line width=0.4pt] (\off,0) rectangle ++(\seg,0.9);
+      \node[font=\tiny, align=center, text width=\seg] at (\off+\seg/2,0.45)
+        {\textbf{\v\%}\\ \lab};
+      \pgfmathsetmacro{\tot}{\tot+\v}
+    }
+  \end{tikzpicture}
+  \end{center}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Implementation (35\%)}: a working component against the
+          shared interfaces.
+        \item \textbf{Integration (15\%)}: it actually plugs into the
+          end-to-end demo.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Testing \& evaluation (20\%)}: unit + integration tests,
+          measured against baselines.
+        \item MAIN students also carry the \emph{spine}; extension students
+          carry their plugin.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Getting started}{Week 0, before the clock starts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize\textbf{Read and run the reference:}
+      \begin{lstlisting}[style=sh]
+cd labs/week06
+pip install "web3[tester]" py-solc-x pytest
+python -c "import solcx; solcx.install_solc('0.8.24')"
+python agentchain.py
+python -m pytest -q
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize\textbf{Then:}
+      \begin{itemize}
+        \item Read \emph{your} sub-project spec in the handbook.
+        \item Read the \textbf{framework} section (schemas + interfaces).
+        \item Form your work-package team; name the integration lead
+          (\SP{36}).
+        \item Draft your \textbf{W1 design doc} and the interfaces you will
+          freeze at M1.
+      \end{itemize}
+      \begin{keyidea}
+        Start from the shared schemas --- not from a blank repo.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[allowframebreaks]{Further reading}{Prioritised for the capstone}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize\textbf{Agents \& multi-agent}
+      \begin{itemize}\scriptsize
+        \item Russell \& Norvig, \emph{AIMA}, ch.\ 2--3 (rational,
+          utility-based agents).
+        \item Calvaresi \etal, \emph{Multi-Agent Systems and Blockchain}
+          \cite{calvaresi2018multiagent}.
+        \item Motwani \etal, \emph{Secret Collusion among AI Agents}
+          \cite{motwani2024secret}.
+      \end{itemize}
+      \footnotesize\textbf{Governance \& policy}
+      \begin{itemize}\scriptsize
+        \item Szabo, \emph{Formalizing and Securing Relationships on Public
+          Networks} \cite{szabo1997formalizing}.
+        \item Buterin, \emph{Ethereum: A Next-Generation Smart Contract and
+          Decentralized Application Platform} \cite{buterin2014ethereum}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize\textbf{Consensus \& security}
+      \begin{itemize}\scriptsize
+        \item Kamvar \etal, \emph{EigenTrust} \cite{kamvar2003eigentrust};
+          J{\o}sang \& Ismail \cite{josang2002beta}.
+        \item Meng \etal, \emph{When Intrusion Detection Meets Blockchain}
+          \cite{meng2018intrusion}.
+        \item Kang \etal, \emph{zkML} \cite{kang2022zkml}.
+      \end{itemize}
+      \footnotesize\textbf{Evaluation}
+      \begin{itemize}\scriptsize
+        \item CIC-IDS2017 \cite{sharafaldin2018toward}; UNSW-NB15
+          \cite{moustafa2015unsw}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.2cm}
+  \small\printbibliography[heading=none]
+\end{frame}
+
+\end{document}

@@ -1,0 +1,259 @@
+% ===================== Section 2: Agents as nodes (10) ======================
+\weeksection{Agents as Nodes}{Node anatomy, roles, identity lifecycle, admission, reputation, incentives, two layers of consensus, and committee selection.}
+
+\begin{frame}{Anatomy of an agent node}{Everything from Weeks 1--5 in one box}
+  \centering
+  \begin{tikzpicture}[node distance=0.3cm and 0.35cm,every node/.style={font=\scriptsize}]
+    \node[draw=acNavy,rounded corners,minimum width=11.6cm,minimum height=4.2cm,fill=acLight!40] (box) {};
+    \node[anchor=north west,font=\scriptsize\bfseries,text=acNavy] at (box.north west) {agent node (one per agent; operated by one organisation)};
+    \node[acagent,minimum size=1.3cm] (llm) at ($(box.center)+(0,0.2)$) {LLM\\[-2pt]\tiny reasoning};
+    \node[acbox,fill=acAmber!12,left=0.6cm of llm,text width=2.0cm] (sen) {\textbf{sensors \& tools}\\logs, flows, EDR, intel (W5)};
+    \node[acbox,fill=acRed!8,draw=acRed,above left=0.15cm and 0.6cm of llm,text width=2.0cm] (gd) {\textbf{guards}\\injection, schema (W5)};
+    \node[acbox,fill=acNavy!10,right=0.6cm of llm,text width=2.0cm] (w) {\textbf{wallet / signer}\\DID key in TEE (W1, W4)};
+    \node[acbox,fill=acTeal!12,right=0.35cm of w,text width=2.0cm] (cc) {\textbf{chain client}\\full or light node (W1--3)};
+    \node[acbox,fill=acGreen!12,below=0.45cm of llm,text width=2.4cm] (act) {\textbf{actuators}\\firewall, SDN, IAM (W5)};
+    \node[acbox,fill=acPurple!10,above right=0.15cm and 0.6cm of llm,text width=2.0cm] (att) {\textbf{attestation}\\code + model hash (W4)};
+    \draw[acarrow] (sen) -- (llm); \draw[acarrow] (llm) -- (w); \draw[acarrow,<->] (w) -- (cc); \draw[acarrow] (llm) -- (act);
+    \draw[acarrow] (gd) -- (llm); \draw[acarrow] (att) -- (w);
+  \end{tikzpicture}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        An agent is a \enquote{node} because it holds a \textbf{key}, runs a \textbf{chain client} and follows the \textbf{protocol}, not because the LLM itself is on-chain.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP02, SP11}
+        \footnotesize The agent runtime (\SP{11}) and the chain SDK with the signer (\SP{02}) together produce this node.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Agent roles}{Separation of duties among nodes}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X X l@{}}
+    \toprule
+    \textbf{Role} & \textbf{Duties} & \textbf{Permissions} & \textbf{Node type} \\
+    \midrule
+    Sentinel & Watch telemetry; open alerts with evidence & \code{openAlert}; read-only tools & Light or full \\
+    Analyst & Investigate assigned alerts; vote with commit-reveal & \code{commit}/\code{reveal}; read-only tools & Full \\
+    Validator & Run ledger consensus (QBFT); check blocks & Block signing key & Full (validator) \\
+    Responder & Execute approved actions; report results & \code{reportExecuted}; scoped write tools & Full \\
+    Auditor & Monitor all activity; flag anomalies; hold escrow keys & Read all; propose suspension & Archive \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{No role can complete a high-impact action alone.} A sentinel cannot confirm, an analyst cannot act, a responder cannot choose its own targets.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{role concentration}
+        \footnotesize One organisation should not hold all roles for the same alert. Committee selection enforces \textbf{organisational diversity}.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Agent identity life cycle}{From key generation to exit}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm and 0.45cm,
+      st/.style={acbox,fill=acLight,minimum width=1.6cm,minimum height=0.6cm,font=\scriptsize}]
+    \node[st] (kg) {key in TEE};
+    \node[st,right=of kg] (did) {DID created};
+    \node[st,right=of did] (vc) {credential issued by org};
+    \node[st,right=of vc] (att) {attestation checked};
+    \node[st,right=of att,fill=acAmber!15] (stk) {stake deposited};
+    \node[st,below=0.8cm of stk,fill=acGreen!15] (act) {\textbf{Active}};
+    \node[st,left=of act,fill=acRed!12] (sus) {Suspended};
+    \node[st,left=of sus] (rot) {key rotated};
+    \node[st,left=of rot,fill=acGray!15] (ex) {Exited / revoked};
+    \foreach \a/\b in {kg/did,did/vc,vc/att,att/stk,stk/act}{\draw[acarrow] (\a) -- (\b);}
+    \draw[acarrow] (act) to[bend right=15] node[aclabel,above]{misbehaviour} (sus);
+    \draw[acarrow] (sus) to[bend right=15] node[aclabel,below]{governance} (act);
+    \draw[acarrow] (act.south) to[bend left=25] node[aclabel,below]{compromise suspected} (rot.south);
+    \draw[acarrow] (sus) -- (ex);
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Admission needs \textbf{all} of: credential, attestation, stake (Weeks 2 and 4).
+        \item Reputation and history attach to the \textbf{DID}, so they survive key rotation.
+        \item Revoked keys are recorded with block height. Old signatures remain verifiable for their time; new ones are rejected.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP06, SP07, SP10}
+        \footnotesize DID and key life cycle (\SP{06}), capability credentials and status lists (\SP{07}), admission with attestation (\SP{10}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Admission and Sybil resistance}{Three scarce resources, combined}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      An attacker who can create agents at will can out-vote everyone (Week~2). \projectname{} requires three resources for each agent:
+      \begin{enumerate}\footnotesize
+        \item \textbf{Organisational credential}: signed by a consortium member, which is legally accountable.
+        \item \textbf{Stake}: a deposit that can be slashed.
+        \item \textbf{Attestation}: approved code and model, so a stolen key alone cannot produce a valid agent elsewhere.
+      \end{enumerate}
+      Plus \textbf{quotas}: at most $k$ voting agents per organisation per committee.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{why quotas matter}
+        \footnotesize Without quotas, one organisation running 30 of 40 agents controls every committee: a Nakamoto coefficient of 1. With at most 1 voter per organisation in a 7-member committee and a 2/3 threshold (5 votes), an attacker must compromise \textbf{3 organisations} to block a decision and \textbf{5} to force one.
+      \end{examplebox}
+      \begin{keyidea}
+        Count \textbf{organisations}, not agents, when reasoning about fault thresholds.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Reputation design}{Weights that track who is usually right}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \textbf{Design choices for the \code{Reputation} contract (\SP{08})}
+      \begin{itemize}
+        \item \textbf{Per domain}: network, endpoint, phishing, malware. Being good at one says little about another.
+        \item \textbf{Asymmetric updates}: wrong costs more than right earns (the lab uses $+10$ / $-20$), which limits reputation farming.
+        \item \textbf{Decay}: old performance matters less; inactive agents drift back to the default.
+        \item \textbf{Bounded weight}: cap any agent's share of a committee's total weight.
+        \item \textbf{Delayed ground truth}: update again when forensics or threat feeds settle what was true (Section~3).
+        \item \textbf{Calibration bonus}: reward confidence that matches outcomes (proper scoring rules).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=5.6cm,height=3.7cm,xlabel={\scriptsize alerts},ylabel={\scriptsize reputation},
+            ymin=0,ymax=200,xmin=0,xmax=10,tick label style={font=\tiny},legend style={font=\tiny,at={(0.02,0.98)},anchor=north west}]
+          \addplot[acTeal,thick,mark=*,mark size=1pt] coordinates {(0,100) (2,120) (4,140) (6,160) (8,180) (10,200)};
+          \addplot[acRed,thick,mark=square*,mark size=1pt] coordinates {(0,100) (2,60) (4,20) (6,1) (8,1) (10,1)};
+          \legend{honest analyst, Byzantine analyst}
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize With the lab's rules, a consistently wrong agent reaches the floor after 5 alerts and loses almost all influence.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Incentives: rewards and slashing}{Making honesty the best strategy}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}X l@{}}
+        \toprule
+        \textbf{Behaviour} & \textbf{Consequence} \\
+        \midrule
+        Correct, timely report & Reward + reputation \\
+        Vote with the final majority & Small reward + reputation \\
+        Vote against the majority & Reputation loss \\
+        Committed but did not reveal & Reputation loss \\
+        \textbf{Equivocation} (two signed votes) & \textbf{Slashing}: provable \\
+        Executing an unapproved action & \textbf{Slashing} + suspension \\
+        Spam alerts & Stake per alert, rate limits \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{attackbox}{punishing honest minorities}
+        \footnotesize Slashing for \enquote{being in the minority} would punish the one honest agent that spots what others miss, and push agents toward herding. Slash only \textbf{provable} misbehaviour; use \textbf{reputation} (recoverable) for disagreement, and revisit it when the ground truth arrives.
+      \end{attackbox}
+      \begin{projectbox}{SP09}
+        \footnotesize Model the incentives as a game: is truthful voting a best response? Simulate lazy, copying, colluding and selfish-withholding agents (compare selfish mining, Week~2).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Two layers of consensus}{Ordering messages versus agreeing on judgments}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[aclayer=acRed,minimum width=6.2cm,minimum height=1.3cm,text width=6cm] (j) {\textbf{Judgment consensus} (application layer)\\committee of analysts; commit-reveal; reputation-weighted 2/3; contracts \code{AlertConsensus}, \code{Reputation}};
+        \node[aclayer=acBlue,minimum width=6.2cm,minimum height=1.3cm,text width=6cm,below=of j] (l) {\textbf{Ledger consensus} (QBFT)\\validator agents order and finalise transactions: votes, alerts and actions are \emph{recorded identically everywhere}};
+        \draw[acflow] (j) -- (l);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Ledger consensus answers: \enquote{in which order were these signed messages received?} It is deterministic and solved (Week~2).
+        \item Judgment consensus answers: \enquote{is this IP malicious?} It is non-deterministic, has no immediate ground truth, and runs on top as contract logic.
+        \item Separating them lets validators be few and stable, while analyst committees are many, diverse and rotating.
+      \end{itemize}
+      \begin{projectbox}{SP01, SP03, SP04}
+        \footnotesize QBFT network (\SP{01}); a reputation-weighted BFT research prototype that \emph{merges} the layers (\SP{03}); semantic judgment consensus (\SP{04}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Committee selection}{Who reviews this alert?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Asking every agent to review every alert does not scale (cost, $O(n)$ transactions per alert). Select a \textbf{committee} per alert:
+      \begin{itemize}\footnotesize
+        \item \textbf{Random and unpredictable}: VRFs or RANDAO-style commit-reveal randomness, so an attacker cannot target the reviewers in advance (Week~2).
+        \item \textbf{Weighted}: probability grows with reputation and stake, with caps.
+        \item \textbf{Diverse}: at most one member per organisation and per base-model family.
+        \item \textbf{Competent}: drawn from the alert's domain (network, endpoint, \ldots).
+        \item \textbf{Size by severity}: 3 members for severity 2, 7 for severity 5.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=5.6cm,height=3.7cm,xlabel={\scriptsize committee size $c$},ylabel={\scriptsize P(capture)},
+            ymode=log,xtick={3,5,7,9,11},tick label style={font=\tiny},ymin=1e-7,ymax=1]
+          \addplot[acRed,thick,mark=*,mark size=1pt] coordinates {(3,0.104) (5,0.00672) (7,0.00467) (9,0.00307) (11,0.000235)};
+          \addplot[acTeal,thick,mark=square*,mark size=1pt] coordinates {(3,0.028) (5,0.00046) (7,0.000177) (9,6.42e-05) (11,1.25e-06)};
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize Probability that at least $\lceil 2c/3\rceil$ members of a random committee are Byzantine, for 20\% (red) and 10\% (teal) Byzantine agents (independent draws).
+      \begin{projectbox}{SP13, SP20, SP39}
+        \footnotesize Task assignment, collaborative validation and committee sharding.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Agents as nodes}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item An agent node = LLM + tools + guards + attested signer + chain client + actuators.
+        \item Five roles with separated duties: sentinel, analyst, validator, responder, auditor.
+        \item Identity life cycle: DID, credential, attestation, stake, active, rotation or revocation.
+        \item Count \textbf{organisations}, not agents; use quotas.
+        \item Reputation per domain, asymmetric, decaying, capped. Slash only provable misbehaviour.
+        \item Ledger consensus orders; judgment consensus decides. Random, diverse, severity-sized committees.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why must the signer verify attestation before accepting an agent?
+          \item Why not slash agents who vote with the minority?
+          \item Why should committees be unpredictable?
+          \item What does a quota per organisation protect against?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

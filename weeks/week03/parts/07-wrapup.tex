@@ -1,0 +1,149 @@
+% ===================== Wrap-up (6) ==========================================
+\section{Wrap-up}
+
+\begin{frame}{This week in the capstone}{Which sub-projects build on Week 3, plus a design exercise}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Sub-project} & \textbf{Week 3 concept it relies on} \\
+        \midrule
+        \SP{08} Reputation contract & Registry, state, events \\
+        \SP{09} Staking \& slashing & Payable, CEI, pull payments \\
+        \SP{13} Task marketplace & State machines, randomness \\
+        \SP{21} Threat-intel registry & Events, \code{bytes32} hashes \\
+        \SP{22} SOAR playbooks & State machines, access control \\
+        \SP{27} ABAC policy contract & Access-control patterns \\
+        \SP{36} DAO governance & Upgradeability, timelocks \\
+        \SP{40} Integration \& CI & Toolchain, deployment \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{projectbox}{design exercise (45 min)}
+        \footnotesize Specify a \code{ResponsePlaybook} contract:
+        \begin{enumerate}
+          \item States of a response action and their transitions (draw them).
+          \item Who may propose, approve, execute and roll back? Write the access-control matrix.
+          \item Which quorum does each severity level need?
+          \item Which events must it emit for responders and auditors?
+          \item List three invariants and two attacks on your design.
+        \end{enumerate}
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Self-check quiz}{Answer before looking at the appendix}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \item What is the difference between an EOA and a contract account?
+        \item Why does every EVM operation cost gas?
+        \item Explain why events are suitable for notifying agents but not for contract logic.
+        \item What do the first 4 bytes of a transaction's \code{data} field contain?
+        \item Why must \code{exit()} set \code{stake = 0} before sending ETH?
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \setcounter{enumi}{5}
+        \item What does commit-reveal protect against in agent voting?
+        \item In what sense are AI security agents \enquote{oracles}?
+        \item Why is \code{private} not a confidentiality mechanism?
+        \item Name two risks of upgradeable proxies and one mitigation.
+        \item How does Fabric's execute-order-validate model differ from Ethereum's order-execute model?
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Summary}{Key takeaways of Week 3}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{Smart contracts turn agreed state into agreed \emph{rules}. Every validator enforces them, and no single party can bend them.}
+      \end{keyidea}
+      \begin{itemize}\footnotesize
+        \item The EVM is a deterministic, gas-metered, sandboxed VM.
+        \item Solidity: state, events, errors, modifiers, interfaces.
+        \item Toolchain: Anvil, solc, web3.py, tests and invariants.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\footnotesize
+        \item Patterns: registries, state machines, CEI, pull payments, commit-reveal.
+        \item Agents are \textbf{oracles}; contracts and agents form an event-driven control loop.
+        \item Security: reentrancy, access control, front-running, DoS, arithmetic; layered tooling.
+        \item Platforms: EVM/Besu for \projectname; borrow Fabric's endorsement ideas.
+      \end{itemize}
+      \begin{notebox}{Next week}
+        Privacy, identity and scalability: how agents prove who they are and share evidence \emph{without} revealing sensitive data.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Further reading}{Prioritised for self-study}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Must read}
+      \begin{itemize}\footnotesize
+        \item Buterin, \emph{Ethereum White Paper} \cite{buterin2014ethereum}.
+        \item Antonopoulos \& Wood, \emph{Mastering Ethereum}, Ch.~6--9 \cite{antonopoulos2018ethereum}.
+        \item Atzei \etal, \emph{A Survey of Attacks on Ethereum Smart Contracts} \cite{atzei2017survey}.
+      \end{itemize}
+      \textbf{\small Recommended}
+      \begin{itemize}\footnotesize
+        \item Solidity documentation, \enquote{Security Considerations} chapter.
+        \item Feist \etal, \emph{Slither} \cite{feist2019slither}; Luu \etal, \emph{Making Smart Contracts Smarter} \cite{luu2016making}.
+        \item SWC Registry \cite{swcregistry}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Going deeper}
+      \begin{itemize}\footnotesize
+        \item Wood, \emph{Ethereum Yellow Paper} \cite{wood2014yellow}.
+        \item Szabo, \emph{Formalizing and Securing Relationships on Public Networks} \cite{szabo1997formalizing}.
+        \item Zhang \etal, \emph{Town Crier} \cite{zhang2016towncrier}.
+        \item EIP-1559 fee market \cite{eip1559}.
+      \end{itemize}
+      \textbf{\small Other platforms}
+      \begin{itemize}\footnotesize
+        \item Androulaki \etal, \emph{Hyperledger Fabric} \cite{androulaki2018fabric}.
+        \item Kwon \& Buchman, \emph{Cosmos} \cite{kwon2016cosmos}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+  \printbibliography[heading=none]
+\end{frame}
+
+\begin{frame}{Appendix: quiz answers}{Check your reasoning, not just the result}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}
+        \item An EOA is controlled by a private key and can start transactions. A contract account has code and storage and only reacts to calls.
+        \item Gas bounds computation (no infinite loops), prices scarce resources (storage) and prevents spam, all without solving the halting problem.
+        \item Logs are cheap and indexed for external readers, but the EVM has no opcode to read past logs, so contracts cannot depend on them.
+        \item The function selector: the first 4 bytes of the keccak-256 hash of the function signature.
+        \item Otherwise a malicious recipient can re-enter \code{exit()} during the ETH transfer and withdraw again (reentrancy). CEI updates state first.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}\setcounter{enumi}{5}
+        \item Copying others' votes, herding, and front-running: votes stay hidden until all are committed.
+        \item They bring off-chain facts (network observations) on-chain that contracts cannot verify themselves, so oracle defences (redundancy, stake, reputation, attestation) apply.
+        \item All contract storage is readable by anyone through the node API; \code{private} only restricts which contracts can call or read it in code.
+        \item Admin key compromise (arbitrary logic swap) and storage-layout collisions. Mitigation: timelocked multi-party governance and storage-layout checks.
+        \item Fabric endorsers execute (simulate) transactions first, then the ordering service orders them, then peers validate read/write sets against endorsement policies. Ethereum orders first, then every node executes.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}

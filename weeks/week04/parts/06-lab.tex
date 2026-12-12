@@ -1,0 +1,134 @@
+% ===================== Lab 4: agent credentials (7) =========================
+\weeksection{Hands-on Lab: Agent Credentials}{Create \code{did:key} identities, issue a capability credential with salted Merkle claims, disclose only what is needed, and handle tampering, replay and revocation.}
+
+\begin{frame}[fragile]{Lab 4 overview}{\code{labs/week04/agent_credentials.py}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{labbox}{goals}
+        \begin{enumerate}\footnotesize
+          \item Derive a \code{did:key} from an Ed25519 key, and resolve it back.
+          \item Issue a W3C-style credential whose claims are committed in a \textbf{salted Merkle tree}.
+          \item Build a \textbf{presentation} revealing only chosen claims, bound to a verifier challenge.
+          \item Verify: issuer signature, expiry, revocation, holder binding and Merkle proofs.
+          \item Attack it: forged claims, replayed presentations, revoked credentials.
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+\begin{lstlisting}[style=sh]
+cd labs/week04
+pip install cryptography pytest
+python agent_credentials.py
+python -m pytest -q          # 6 tests
+\end{lstlisting}
+      \begin{keyidea}
+        This is a \emph{teaching} implementation of the ideas behind SD-JWT and W3C VCs. In production use maintained libraries and standard formats (JSON-LD/JWT proofs, Bitstring Status List).
+      \end{keyidea}
+      \footnotesize\textbf{Time:} about 3 hours, including extensions.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 1: \code{did:key} identities}{The public key \emph{is} the identifier}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={didBegin-didEnd}]{\labdir/week04/agent_credentials.py}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \code{did:key:z} + base58btc(\code{0xed01} $\Vert$ 32-byte key). The \code{0xed01} multicodec prefix marks Ed25519, which is why every Ed25519 did:key starts with \code{z6Mk}.
+        \item Resolution is purely local: decode and check the prefix.
+      \end{itemize}
+      \begin{examplebox}{try it}
+        \footnotesize Create two \code{DidKey}s and print them. Change one character of a DID and try to verify a signature with it.
+      \end{examplebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 2: salted Merkle claims and issuance}{Commit to all claims, reveal later}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={merkleBegin-merkleEnd}]{\labdir/week04/agent_credentials.py}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={issueBegin-issueEnd}]{\labdir/week04/agent_credentials.py}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 3: presentation and verification}{Five checks, in order}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.64\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={presentBegin-presentEnd}]{\labdir/week04/agent_credentials.py}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \footnotesize
+      \begin{enumerate}
+        \item \textbf{Issuer signature} over the credential (without its proof).
+        \item \textbf{Expiry}.
+        \item \textbf{Revocation} bit.
+        \item \textbf{Holder binding}: the subject DID signed this presentation and \emph{this} challenge.
+        \item \textbf{Merkle proof} for each disclosed claim.
+      \end{enumerate}
+      \begin{attackbox}{order matters}
+        \footnotesize Cheap checks first, but \emph{all} of them must pass. Skipping holder binding allows credential theft.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 4: run the scenario}{Expected output (DIDs will differ)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={demoBegin-demoEnd}]{\labdir/week04/agent_credentials.py}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+agent DID: did:key:z6MkouMRjxmHdVaYTXofmMA7...
+verify, 2 of 6 claims revealed: (True, 'ok: role=Analyst, organisation=Hospital-A')
+escalation attempt: (False, "claim 'role' not in credential")
+replayed to another verifier: (False, 'holder binding failed')
+after revocation: (False, 'credential revoked')
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{labbox}{observe and answer}
+        \begin{enumerate}\footnotesize
+          \item Which check catches the escalation attempt, and why can't the agent fix it by re-signing?
+          \item Why does the replay fail even though every signature is valid?
+          \item What does a verifier learn about undisclosed claims? (Hint: the claim names.)
+          \item Remove the salts. Show that a verifier can now brute-force \code{maxSeverityAction}.
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Extensions}{Choose at least two}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{labbox}{extensions}
+        \begin{enumerate}\footnotesize
+          \item \textbf{On-chain status list}: write \code{CredentialStatus.sol} (a bit array per issuer, \code{revoke(i)} restricted to the issuer) and make \code{verify()} read it with web3.py (\SP{07}).
+          \item \textbf{Registry binding}: require a valid \code{role} presentation before \code{AgentRegistry.register()} succeeds. Who checks it, on-chain or off-chain? Discuss.
+          \item \textbf{Hide claim names}: commit to the names too, or pad to a fixed number of claims.
+          \item \textbf{Predicate proof}: write a Circom circuit proving \enquote{\code{maxSeverityAction} $\ge 3$} without revealing the value.
+          \item \textbf{Delegation}: let an agent issue a narrower credential to a sub-agent, and verify the whole chain.
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{projectbox}{feeds}
+        \footnotesize
+        \code{DidKey}, \code{resolve} $\to$ \SP{06}\\
+        capability VC + status list $\to$ \SP{07}\\
+        registry binding $\to$ \SP{10}\\
+        predicate circuit $\to$ \SP{28}\\
+        delegation chains $\to$ \SP{11}, \SP{36}
+      \end{projectbox}
+      \begin{keyidea}
+        Identity is the foundation of everything in Week~6: reputation, stake, slashing and accountability all attach to a DID.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}

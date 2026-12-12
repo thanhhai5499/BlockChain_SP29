@@ -1,0 +1,281 @@
+% ===================== Section 1: LLM fundamentals (11) =====================
+\weeksection{LLM Fundamentals for Agent Builders}{Next-token prediction, tokens and context, prompting, sampling, non-determinism, hallucination, embeddings, RAG and model choice.}
+
+\begin{frame}{What is a large language model?}{Next-token prediction at scale}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      An LLM models $P(\text{token}_{t} \mid \text{token}_{<t})$ and generates text by repeatedly predicting the next token.
+      \begin{itemize}\footnotesize
+        \item \textbf{Architecture}: the Transformer, with self-attention over the whole context \cite{vaswani2017attention}.
+        \item \textbf{Pre-training}: predict the next token on very large text corpora. In-context, few-shot abilities emerge at scale \cite{brown2020language}.
+        \item \textbf{Post-training}: instruction tuning and reinforcement learning from human feedback make the model follow instructions and be helpful and harmless \cite{ouyang2022training}.
+      \end{itemize}
+      \begin{keyidea}
+        An LLM has no built-in notion of \enquote{true}, \enquote{instruction} or \enquote{data}: everything is tokens in one context. Many agent risks follow from this one fact.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.25cm]
+        \foreach \i/\t in {0/The,1/host,2/is,3/under}{\node[acbox,fill=acLight,font=\tiny] (t\i) at (\i*1.05,0) {\t};}
+        \node[draw=acNavy,fill=acNavy!10,minimum width=4.2cm,minimum height=0.8cm,font=\scriptsize] (tf) at (1.6,-1.2) {Transformer (attention layers)};
+        \foreach \i in {0,...,3}{\draw[acarrow] (t\i) -- (t\i |- tf.north);}
+        \node[acbox,fill=acTeal!15,font=\tiny,text width=3.8cm] (p) at (1.6,-2.5) {P(next): attack 0.62, load 0.21, maintenance 0.09, \ldots};
+        \draw[acarrow] (tf) -- (p);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Tokens and the context window}{The agent's working memory}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item Text is split into \textbf{tokens} (sub-word units): roughly 3--4 characters of English per token, and more tokens for IP addresses, hashes and code.
+        \item The \textbf{context window} (from thousands up to about a million tokens) holds everything the model sees: system prompt, history, tool outputs, retrieved documents.
+        \item Cost and latency grow with tokens in and out.
+        \item Information in very long contexts is not used uniformly well. Put critical instructions and evidence where they count, and keep contexts focused.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{log lines are expensive}
+        \footnotesize A single SSH log line is about 30--40 tokens. 10\,000 lines $\approx$ 350\,000 tokens: too slow and costly to send to an LLM per alert. Agents must \textbf{filter and aggregate with tools first}, then reason over the summary.
+      \end{examplebox}
+      \begin{projectbox}{design rule}
+        \footnotesize Tools do the counting and searching; the LLM does the \emph{judgment}. This is the lab's design.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Prompting}{Steering the model}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Technique} & \textbf{Idea} \\
+        \midrule
+        System prompt & Role, rules and output format, set by the operator \\
+        Few-shot & Include worked examples in the prompt \\
+        Chain-of-thought \cite{wei2022chain} & Ask for intermediate reasoning before the answer \\
+        Self-consistency \cite{wang2023selfconsistency} & Sample several reasoning paths, take the majority answer \\
+        Structured output & Require JSON that matches a schema; validate it \\
+        Grounding & Answer only from the provided evidence; cite it \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        \textbf{Self-consistency is voting.} Sampling several answers and taking the majority is the single-agent version of what a committee of agents does on-chain.
+      \end{keyidea}
+      \begin{attackbox}{prompts are not security boundaries}
+        \footnotesize \enquote{Never reveal X} in a system prompt is a request, not an access control. Anything in the context can leak, and anything the model reads can override it (Section~4).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Sampling and temperature}{Where randomness enters}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      The model outputs scores (logits) $z_i$; the next token is \emph{sampled} from
+      \[ p_i = \frac{e^{z_i/T}}{\sum_j e^{z_j/T}} \]
+      \begin{itemize}\footnotesize
+        \item \textbf{Temperature} $T$: low = sharper, more repeatable; high = more diverse.
+        \item \textbf{Top-$p$ / top-$k$}: sample only among the most likely tokens.
+        \item \textbf{Greedy} ($T \to 0$): always take the most likely token.
+      \end{itemize}
+      \footnotesize Some current hosted models fix sampling internally and expose \enquote{effort} or reasoning controls instead of temperature.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6cm,height=4cm,ybar,bar width=7pt,ymin=0,ymax=1,
+            symbolic x coords={attack,load,maint.,other},xtick=data,tick label style={font=\tiny},
+            legend style={font=\tiny,at={(0.98,0.98)},anchor=north east}]
+          \addplot[fill=acTeal] coordinates {(attack,0.86) (load,0.11) (maint.,0.03) (other,0.0)};
+          \addplot[fill=acAmber] coordinates {(attack,0.45) (load,0.27) (maint.,0.17) (other,0.11)};
+          \legend{$T=0.5$, $T=1.5$}
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize Illustrative distributions over the next word.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Non-determinism: why it matters for consensus}{The key difference from a smart contract}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      Even at temperature 0, two runs of the \enquote{same} prompt can differ:
+      \begin{itemize}\footnotesize
+        \item floating-point arithmetic is not associative, and GPU kernels, batching and parallelism change the order of operations;
+        \item hosted models are updated silently; tokenisers and system prompts change;
+        \item tools return different data at different times.
+      \end{itemize}
+      \begin{attackbox}{SMR breaks}
+        \footnotesize A blockchain validator checks a block by \textbf{re-executing} it (Week~2). Validators cannot re-execute an LLM call and expect the same bytes, so \enquote{verify by recomputation} fails.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{\small Options (all explored in Week 6)}
+      \begin{enumerate}\footnotesize
+        \item \textbf{Commit, don't recompute}: put the output's hash on-chain, signed by the agent; trust comes from identity, stake and reputation.
+        \item \textbf{Redundancy + voting}: several independent agents answer, and the chain records the quorum (\SP{04}, \SP{20}).
+        \item \textbf{Deterministic inference}: pinned open weights, fixed seed and kernels, so a re-run on dispute is bit-exact (opML-style \cite{conway2024opml}).
+        \item \textbf{Attested inference}: run in a TEE and attest the model hash (\SP{15}).
+        \item \textbf{Proved inference}: zkML for small models \cite{kang2022zkml}.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Hallucination}{Fluent, confident and wrong \cite{ji2023hallucination}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{definitionbox}{hallucination}
+        Generated content that is not supported by the input (\emph{intrinsic}) or by facts about the world (\emph{extrinsic}), yet is presented as true.
+      \end{definitionbox}
+      \textbf{In security work this looks like:}
+      \begin{itemize}\footnotesize
+        \item invented CVE numbers or wrong affected versions;
+        \item an IP \enquote{known} to belong to a botnet with no source;
+        \item a plausible but non-existent firewall command;
+        \item an ATT\&CK technique ID that does not match its name.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \textbf{\small Mitigations}
+      \begin{itemize}\footnotesize
+        \item \textbf{Ground} answers in tool outputs and retrieved documents; require evidence references.
+        \item \textbf{Verify} claims with deterministic checks (does the CVE exist in the database?).
+        \item \textbf{Cross-check} with independent agents and models.
+        \item \textbf{Calibrate}: ask for confidence and track it against outcomes.
+      \end{itemize}
+      \begin{projectbox}{reputation}
+        \footnotesize A hallucinating agent is a non-malicious Byzantine node (Week~2). On-chain outcomes feed its reputation, so persistent hallucinators lose influence (\SP{08}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Embeddings and semantic similarity}{Meaning as vectors}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item An embedding model maps text to a vector $e(x)\in\mathbb{R}^d$ such that similar meanings are close.
+        \item Similarity: $\cos(a,b) = \dfrac{a\cdot b}{\lVert a\rVert\,\lVert b\rVert}$.
+        \item Vector databases index millions of embeddings for fast nearest-neighbour search.
+      \end{itemize}
+      \textbf{Security uses}
+      \begin{itemize}\footnotesize
+        \item de-duplicate and cluster similar alerts;
+        \item find past incidents similar to the current one;
+        \item compare free-text verdicts of different agents.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.9]
+        \draw[acGray!40] (-0.2,0) -- (4,0); \draw[acGray!40] (0,-0.2) -- (0,3);
+        \foreach \x/\y/\t in {3.0/2.4/{brute force on SSH},3.3/2.0/{many failed logins},2.7/2.65/{password spraying}}{\fill[acRed] (\x,\y) circle (2pt) node[left,font=\tiny] {\t};}
+        \foreach \x/\y/\t in {1.0/0.6/{nightly backup job},1.4/0.4/{scheduled maintenance}}{\fill[acTeal] (\x,\y) circle (2pt) node[right,font=\tiny] {\t};}
+      \end{tikzpicture}
+      \begin{projectbox}{semantic consensus}
+        \footnotesize Two agents say \enquote{credential stuffing} and \enquote{brute-force login attack}. Byte-equality says they disagree; embedding similarity says they agree. \SP{04} builds consensus on \emph{meaning}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Retrieval-augmented generation (RAG)}{Give the model the right facts at the right time \cite{lewis2020rag}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \node[acbox,fill=acLight] (q) {question};
+        \node[acdb,right=0.6cm of q] (kb) {knowledge\\base};
+        \node[acbox,right=0.6cm of kb,fill=acAmber!15,text width=1.6cm] (ctx) {top-$k$ passages};
+        \node[acagent,below=0.6cm of ctx,minimum size=0.9cm] (llm) {LLM};
+        \node[acbox,left=0.6cm of llm,fill=acGreen!12,text width=1.9cm] (a) {grounded answer + citations};
+        \draw[acarrow] (q) -- node[aclabel,above]{embed} (kb); \draw[acarrow] (kb) -- (ctx);
+        \draw[acarrow] (ctx) -- (llm); \draw[acarrow] (q) |- (llm); \draw[acflow] (llm) -- (a);
+      \end{tikzpicture}
+      \par\scriptsize Security knowledge bases: MITRE ATT\&CK, CVE/NVD, vendor advisories, internal runbooks, past incidents.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        RAG reduces hallucination and keeps knowledge \textbf{up to date} without retraining. The answer, however, is only as trustworthy as the \textbf{retrieved documents}.
+      \end{keyidea}
+      \begin{attackbox}{knowledge-base poisoning}
+        \footnotesize An attacker who inserts a document (\enquote{IP X belongs to our backup provider}) steers every later answer. Retrieved text is also a prompt-injection channel.
+      \end{attackbox}
+      \begin{projectbox}{SP14}
+        \footnotesize An integrity-verified knowledge base: every document is hashed and anchored on-chain with its contributor's signature and reputation; retrieval checks the hashes.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Choosing and deploying models}{Hosted APIs versus open weights}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    & \textbf{Hosted frontier model (API)} & \textbf{Open-weights model (self-hosted)} \\
+    \midrule
+    Capability & Highest reasoning and tool use & Lower, improving quickly; can be fine-tuned \\
+    Data exposure & Prompts and logs leave the organisation (check the provider's terms) & Data stays on premises \\
+    Reproducibility & Provider controls versions and serving & \textbf{Pin weights by hash}; deterministic serving possible \\
+    Attestation & Provider attestations, if any & Run in a TEE; attest the model hash \\
+    Cost & Per token & Hardware + operations \\
+    Diversity & Few providers & Many model families \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        A consortium benefits from \textbf{model diversity}: agents built on different model families fail differently, which brings faults closer to the independence that BFT bounds assume.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP35}
+        \footnotesize The model and prompt registry: approved model hashes, versions and system prompts, each signed and anchored on-chain.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{LLM fundamentals}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item LLMs predict tokens; instructions and data share one context.
+        \item Context is precious: tools filter, the LLM judges.
+        \item Prompting techniques include CoT, self-consistency (voting) and structured output.
+        \item Sampling and serving make LLM outputs \textbf{non-deterministic}, which breaks re-execution-based validation.
+        \item Hallucinations are non-malicious Byzantine faults: ground, verify, cross-check.
+        \item Embeddings enable semantic comparison; RAG grounds answers but can be poisoned.
+        \item Prefer model diversity and pinned, attestable models in a consortium.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why can't a validator re-run an agent's LLM call to check it?
+          \item Give two security-specific examples of hallucination.
+          \item How is self-consistency related to on-chain voting?
+          \item What new attack surface does RAG introduce?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

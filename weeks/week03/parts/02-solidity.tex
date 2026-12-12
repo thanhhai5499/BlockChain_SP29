@@ -1,0 +1,312 @@
+% ===================== Section 2: Solidity programming (10) =================
+\weeksection{Solidity Programming}{Contract structure, types, data locations, functions and visibility, modifiers and errors, events, inheritance and interfaces, upgradeability.}
+
+\begin{frame}[fragile]{Anatomy of a contract}{A minimal agent-heartbeat contract}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize]
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;              // compiler version
+
+contract Heartbeat {
+    address public immutable owner;    // state variables
+    mapping(address => uint256) public lastSeen;
+
+    event Beat(address indexed agent, uint256 time);
+    error NotOwner();
+
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert NotOwner();
+        _;                                     // body goes here
+    }
+
+    constructor() { owner = msg.sender; }
+
+    function beat() external {
+        lastSeen[msg.sender] = block.timestamp;
+        emit Beat(msg.sender, block.timestamp);
+    }
+}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{pragma}: which compiler versions may build it.
+        \item \textbf{State variables}: persist in storage between transactions.
+        \item \textbf{Events} and custom \textbf{errors}: part of the ABI.
+        \item \textbf{Modifiers}: reusable pre-conditions.
+        \item \textbf{Constructor}: runs once, at deployment.
+        \item \textbf{Functions}: the public interface.
+        \item Global context: \code{msg.sender}, \code{msg.value}, \code{block.timestamp}, \code{block.number}.
+      \end{itemize}
+      \begin{projectbox}{liveness monitoring}
+        \footnotesize A heartbeat contract lets agents detect peers that are silent (crashed or eclipsed), a building block for \SP{32}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Types}{Value types, reference types and mappings}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Type} & \textbf{Notes} \\
+        \midrule
+        \code{uint256}, \code{int256} & Checked arithmetic since 0.8 (overflow reverts) \\
+        \code{uint8} \ldots{} \code{uint248} & Smaller types can be \emph{packed} into one storage slot \\
+        \code{bool} & \\
+        \code{address} & 20 bytes; \code{address payable} can receive ETH \\
+        \code{bytes32} & Fixed size; ideal for hashes \\
+        \code{enum} & Named states, stored as \code{uint8} \\
+        \code{string}, \code{bytes} & Dynamic; expensive in storage \\
+        \code{T[]}, \code{T[k]} & Dynamic or fixed arrays \\
+        \code{struct} & Record of fields \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{definitionbox}{mapping}
+        \code{mapping(K => V)} is a hash table in which \emph{every} key exists, with the zero value by default. It cannot be iterated and has no length. Keep a separate array if you need enumeration.
+      \end{definitionbox}
+      \begin{examplebox}{from the lab}
+        \footnotesize\ttfamily mapping(address => Agent) public agents;\\
+        address[] public agentList;\\
+        mapping(uint256 => mapping(address => bool))\\\quad public hasVoted;
+      \end{examplebox}
+      \begin{attackbox}{zero value}
+        \footnotesize \code{agents[x].status == None} is true for \emph{any} unknown \code{x}. Use an explicit \code{None} state so that \enquote{unknown} never looks like a valid state.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Data locations}{\code{storage}, \code{memory}, \code{calldata}, stack}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}l X l@{}}
+        \toprule
+        \textbf{Location} & \textbf{Lifetime} & \textbf{Cost} \\
+        \midrule
+        \code{storage} & Persistent, on-chain & Very high \\
+        \code{memory} & One external call & Low (grows quadratically) \\
+        \code{calldata} & Read-only input of a call & Lowest \\
+        stack & Local value types & Lowest \\
+        \bottomrule
+      \end{tabularx}
+      \par\medskip
+      Reference types (arrays, structs, strings) must state their location in function bodies and parameters.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{examplebox}{storage pointer versus copy}
+        \footnotesize\ttfamily
+        Report storage r = reports[id];\\
+        r.confirmations++;\hfill\normalfont\textcolor{acGreen}{\ding{51} updates state}\ttfamily\\[3pt]
+        Report memory m = reports[id];\\
+        m.confirmations++;\hfill\normalfont\textcolor{acRed}{\ding{55} changes a copy only}
+      \end{examplebox}
+      \begin{keyidea}
+        Use \code{calldata} for external inputs (\eg the indicator string), \code{memory} for temporary data, and touch \code{storage} as rarely as possible.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Functions and visibility}{Who can call what, and what it may change}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \textbf{Visibility}
+      \begin{itemize}
+        \item \code{external}: callable only from outside (other contracts or transactions).
+        \item \code{public}: callable from outside and inside. Public state variables get automatic getters.
+        \item \code{internal}: this contract and derived ones.
+        \item \code{private}: this contract only. It is still \textbf{visible on-chain}; private does not mean secret.
+      \end{itemize}
+      \textbf{State mutability}
+      \begin{itemize}
+        \item \code{view}: reads state; \code{pure}: reads nothing.
+        \item \code{payable}: may receive ETH (\code{msg.value}).
+        \item The default may modify state.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{attackbox}{private $\neq$ confidential}
+        \footnotesize Anyone can read every storage slot with \code{eth_getStorageAt}. Never put secrets, API keys or raw personal data in a contract (Week~4).
+      \end{attackbox}
+      \begin{examplebox}{lab signature}
+        \scriptsize\ttfamily function report(string calldata indicator,\\\quad uint8 severity, bytes32 evidenceHash)\\\quad external onlyActiveAgent returns (uint256 id)
+      \end{examplebox}
+      \begin{keyidea}
+        Make every function as restrictive as possible. Every \code{public}/\code{external} function is part of the \textbf{attack surface}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Modifiers, errors and reverts}{Fail early, fail loudly, undo everything}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize]
+error InsufficientStake(uint256 sent, uint256 needed);
+
+modifier onlyActiveAgent() {
+    require(registry.isActive(msg.sender), "not an active agent");
+    _;
+}
+
+function register(Role role, string calldata uri) external payable {
+    if (msg.value < MIN_STAKE)
+        revert InsufficientStake(msg.value, MIN_STAKE);
+    ...
+}
+\end{lstlisting}
+      \footnotesize
+      \begin{itemize}
+        \item \code{require(cond, "msg")}: input and state checks.
+        \item \code{revert CustomError(...)}: cheaper and machine-readable.
+        \item \code{assert(cond)}: internal invariants only; failure means a bug.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{definitionbox}{revert semantics}
+        A revert \textbf{undoes all state changes} of the current call, including changes made by contracts it called, and returns error data to the caller. The transaction is still recorded and its gas is paid.
+      \end{definitionbox}
+      \begin{keyidea}
+        Transactions are \textbf{atomic}: all or nothing. A response playbook that must \enquote{record verdict, slash liar, reward reporter} either completes fully or leaves no trace.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Events in practice}{Designing logs for agents}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize]
+event ThreatReported(
+    uint256 indexed id,         // topic 1: filter by id
+    address indexed reporter,   // topic 2: filter by agent
+    string  indicator,          // data
+    uint8   severity,           // data
+    bytes32 evidenceHash);      // data
+
+emit ThreatReported(id, msg.sender, indicator,
+                    severity, evidenceHash);
+\end{lstlisting}
+      \footnotesize
+      \begin{itemize}
+        \item At most \textbf{3 indexed} parameters; these are the ones clients can filter on.
+        \item An indexed \code{string} is stored as its \emph{hash}, so the original value cannot be recovered from the topic.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{event design checklist}
+        \footnotesize
+        \begin{itemize}
+          \item Emit on \textbf{every} state change that agents care about.
+          \item Index what agents will \textbf{filter} on (ids, agent addresses, severity class).
+          \item Include enough data to act \textbf{without} an extra call.
+          \item Version your events; agents may run old code.
+        \end{itemize}
+      \end{examplebox}
+      \begin{projectbox}{SP34}
+        \footnotesize The audit trail is built from events: a complete, ordered, tamper-evident record of what every agent did and why.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Inheritance, interfaces and libraries}{Composing contracts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize]
+interface IAgentRegistry {
+    function isActive(address a) external view returns (bool);
+}
+
+contract ThreatReport {
+    IAgentRegistry public immutable registry;
+    constructor(IAgentRegistry r, uint16 q) {
+        registry = r; ...
+    }
+}
+\end{lstlisting}
+      \footnotesize
+      An \textbf{interface} declares functions without implementation. It is all a contract needs to call another one, so modules stay loosely coupled.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Inheritance}: \code{contract A is B, C}, with \code{virtual}/\code{override}. Linearised (C3), so order matters.
+        \item \textbf{Libraries}: stateless reusable code (\eg \code{ECDSA.recover}, \code{MerkleProof.verify}).
+        \item \textbf{OpenZeppelin Contracts}: audited building blocks such as \code{Ownable}, \code{AccessControl}, \code{ReentrancyGuard}, \code{ERC20} and \code{Governor}.
+      \end{itemize}
+      \begin{keyidea}
+        Prefer audited libraries to hand-written cryptography or access control. \enquote{Don't roll your own} applies to contracts too.
+      \end{keyidea}
+      \begin{projectbox}{integration}
+        \footnotesize Each work package publishes an \textbf{interface} first (milestone M1). Other teams code against it before the implementation exists (\SP{40}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Upgradeability}{Immutable code meets changing requirements}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.6cm]
+        \node[acagent] (u) {agent};
+        \node[acblockhl,right=0.7cm of u,minimum width=1.8cm] (p) {Proxy\\\tiny storage + address};
+        \node[acblock,right=0.7cm of p,yshift=0.55cm,minimum width=1.5cm,draw=acGray,fill=acGray!10] (v1) {Logic v1};
+        \node[acblock,right=0.7cm of p,yshift=-0.55cm,minimum width=1.5cm] (v2) {Logic v2};
+        \draw[acflow] (u) -- (p);
+        \draw[acarrow,densely dashed,acGray] (p) -- (v1);
+        \draw[acflow] (p) -- node[aclabel,below,sloped]{delegatecall} (v2);
+      \end{tikzpicture}
+      \par\scriptsize The proxy keeps the state and the address; \code{delegatecall} runs the logic contract's code \emph{in the proxy's storage}.
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \footnotesize
+      \textbf{Options}
+      \begin{itemize}
+        \item \textbf{Immutable + migrate}: deploy v2 and move state. Simple and transparent, but disruptive.
+        \item \textbf{Proxy patterns} (transparent, UUPS): swap the logic and keep the address.
+        \item \textbf{Parameterisation}: change parameters (\eg quorum) through governance, not code.
+      \end{itemize}
+      \begin{attackbox}{upgrade = backdoor}
+        \footnotesize Whoever can upgrade can change \emph{every} rule. Storage-layout collisions between versions corrupt state. Protect upgrades with timelocks and multi-party governance (\SP{36}).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Solidity programming}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item A contract = state + events + errors + modifiers + functions.
+        \item Mappings: every key exists, no iteration. Use explicit \code{None} states.
+        \item Choose data locations deliberately; storage is the expensive one.
+        \item Visibility is about \emph{calling}, not secrecy: all on-chain data is public.
+        \item Reverts make transactions atomic; prefer custom errors.
+        \item Interfaces decouple modules. Upgrades must be governed.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item What does \code{agents[0xdead].stake} return for an unknown agent?
+          \item Why does modifying a \code{memory} copy of a struct not change storage?
+          \item Can a \code{private} variable hold an API key safely? Why not?
+          \item What is the risk of a proxy whose admin is a single EOA?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "round": 1,
+  "worker_did": "did:web:bank-a.example#fl-worker",
+  "worker_address": "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf",
+  "delta_hash": "0xf8ce6a205143b6326f0f7ebc2072afbb485c5d33b50a573db2a34d167d7c6086",
+  "commitment": "0xbe80d561fa0b6ee6c092a27c23813ed3b837a33d675fca3be67ec4088feefb86",
+  "num_samples": 12000,
+  "local_loss": 0.41
+}

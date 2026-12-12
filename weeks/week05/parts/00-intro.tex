@@ -1,0 +1,92 @@
+% ===================== Week 5 -- opening frames (6) =========================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\studyguide{9--11 hours (slides 4 h, readings 3 h, lab 3 h)}
+  {Weeks 1--4; Python; basic probability; networking and log formats}
+  {3 hours --- a ReAct security-triage agent with a pluggable LLM backend and an injection guard (\code{labs/week05})}
+
+\begin{frame}{Learning objectives}{What you should be able to do after this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{enumerate}
+        \item \textbf{Explain} how LLMs work at the level an agent designer needs: tokens, context, sampling, non-determinism, hallucination, embeddings and RAG.
+        \item \textbf{Build} a ReAct agent with tools, memory and guardrails.
+        \item \textbf{Compare} multi-agent organisations, frameworks and protocols (MCP, A2A).
+        \item \textbf{Analyse} attacks on agents: direct and indirect prompt injection, tool abuse, Byzantine and colluding agents.
+        \item \textbf{Apply} LLM agents to security operations: triage, ATT\&CK mapping, STIX threat intelligence, response.
+        \item \textbf{Evaluate} security agents with the right metrics and pitfalls in mind.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{keyidea}
+        An LLM agent is a \textbf{non-deterministic, persuadable} decision maker with access to tools. That is powerful for defence, and exactly why it must be wrapped in the verifiable, accountable structures of Weeks 1--4.
+      \end{keyidea}
+      \begin{notebox}{Assessment hook}
+        The lab agent is the seed of \SP{11} (agent runtime), \SP{16}--\SP{19} (detection agents) and \SP{31} (injection guard).
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Where we are in the course}{Week 5 of 6}
+  \centering
+  \vspace{0.4cm}
+  \coursemap{5}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{So far:} a complete blockchain toolbox: ledger, consensus, contracts, privacy, identity, scale.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{This week:} the \emph{other} half of the capstone, the agents themselves. Next week we join the two halves.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Roadmap of this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \tableofcontents[hideallsubsections]
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{plainbox}
+        \textbf{Reading order}\par
+        If you already build with LLMs, skim Sections 1--2, but read the slides on \emph{non-determinism} and \emph{hallucination}: they drive the design of Week~6. Section 4 (agent security) is essential for everyone.
+      \end{plainbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Motivation: from scripts to agents}{Why defenders are turning to LLM agents}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      A security operations centre (SOC) receives thousands of alerts per day. Most are noise; a few are the start of a breach.
+      \begin{itemize}\footnotesize
+        \item \textbf{Rules and scripts} are fast and predictable, but brittle: they only catch what someone anticipated.
+        \item \textbf{ML classifiers} generalise, but cannot explain, investigate or act.
+        \item \textbf{LLM agents} can read heterogeneous logs, call tools, follow leads, explain their reasoning, and draft responses.
+      \end{itemize}
+      \begin{attackbox}{the catch}
+        \footnotesize The same agent can be \textbf{wrong} (hallucination), \textbf{manipulated} (prompt injection inside the very logs it reads) or \textbf{compromised}. Autonomy without verification just automates mistakes.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \node[acbox,fill=acLight,text width=3.2cm] (a) {\textbf{alerts}: 10\,000 / day};
+        \node[acagent,below=of a,minimum size=1.1cm] (g) {LLM\\[-2pt]\tiny agent};
+        \node[acbox,below left=0.5cm and -0.6cm of g,fill=acGreen!12,text width=1.7cm,font=\tiny] (t) {triage, explain, map to ATT\&CK};
+        \node[acbox,below right=0.5cm and -0.6cm of g,fill=acRed!10,text width=1.7cm,font=\tiny] (r) {act: block, isolate, patch};
+        \draw[acarrow] (a) -- (g); \draw[acflow] (g) -- (t); \draw[acflow] (g) -- (r);
+      \end{tikzpicture}
+      \begin{keyidea}
+        This week: what agents \emph{can} do. Next week: how a blockchain keeps them \textbf{honest and accountable}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}

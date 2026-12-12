@@ -1,0 +1,949 @@
+% ===========================================================================
+% references.bib -- shared bibliography for all decks
+% ===========================================================================
+
+% ----- Week 1: foundations --------------------------------------------------
+@misc{nakamoto2008bitcoin,
+  author = {Nakamoto, Satoshi},
+  title  = {Bitcoin: A Peer-to-Peer Electronic Cash System},
+  year   = {2008},
+  url    = {https://bitcoin.org/bitcoin.pdf}
+}
+@book{narayanan2016bitcoin,
+  author    = {Narayanan, Arvind and Bonneau, Joseph and Felten, Edward and Miller, Andrew and Goldfeder, Steven},
+  title     = {Bitcoin and Cryptocurrency Technologies: A Comprehensive Introduction},
+  publisher = {Princeton University Press},
+  year      = {2016}
+}
+@book{antonopoulos2017bitcoin,
+  author    = {Antonopoulos, Andreas M.},
+  title     = {Mastering Bitcoin: Programming the Open Blockchain},
+  edition   = {2},
+  publisher = {O'Reilly Media},
+  year      = {2017}
+}
+@inproceedings{haber1991timestamp,
+  author    = {Haber, Stuart and Stornetta, W. Scott},
+  title     = {How to Time-Stamp a Digital Document},
+  booktitle = {Advances in Cryptology -- CRYPTO '90},
+  series    = {LNCS},
+  volume    = {537},
+  pages     = {437--455},
+  publisher = {Springer},
+  year      = {1991},
+  doi       = {10.1007/3-540-38424-3_32}
+}
+@inproceedings{merkle1988signature,
+  author    = {Merkle, Ralph C.},
+  title     = {A Digital Signature Based on a Conventional Encryption Function},
+  booktitle = {Advances in Cryptology -- CRYPTO '87},
+  series    = {LNCS},
+  volume    = {293},
+  pages     = {369--378},
+  publisher = {Springer},
+  year      = {1988},
+  doi       = {10.1007/3-540-48184-2_32}
+}
+@article{johnson2001ecdsa,
+  author  = {Johnson, Don and Menezes, Alfred and Vanstone, Scott},
+  title   = {The Elliptic Curve Digital Signature Algorithm ({ECDSA})},
+  journal = {International Journal of Information Security},
+  volume  = {1},
+  number  = {1},
+  pages   = {36--63},
+  year    = {2001},
+  doi     = {10.1007/s102070100002}
+}
+@article{schnorr1991signature,
+  author  = {Schnorr, Claus-Peter},
+  title   = {Efficient Signature Generation by Smart Cards},
+  journal = {Journal of Cryptology},
+  volume  = {4},
+  number  = {3},
+  pages   = {161--174},
+  year    = {1991},
+  doi     = {10.1007/BF00196725}
+}
+@article{bernstein2012ed25519,
+  author  = {Bernstein, Daniel J. and Duif, Niels and Lange, Tanja and Schwabe, Peter and Yang, Bo-Yin},
+  title   = {High-Speed High-Security Signatures},
+  journal = {Journal of Cryptographic Engineering},
+  volume  = {2},
+  number  = {2},
+  pages   = {77--89},
+  year    = {2012},
+  doi     = {10.1007/s13389-012-0027-1}
+}
+@inproceedings{dwork1993pricing,
+  author    = {Dwork, Cynthia and Naor, Moni},
+  title     = {Pricing via Processing or Combatting Junk Mail},
+  booktitle = {Advances in Cryptology -- CRYPTO '92},
+  series    = {LNCS},
+  volume    = {740},
+  pages     = {139--147},
+  publisher = {Springer},
+  year      = {1993},
+  doi       = {10.1007/3-540-48071-4_10}
+}
+@misc{back2002hashcash,
+  author = {Back, Adam},
+  title  = {Hashcash -- A Denial of Service Counter-Measure},
+  year   = {2002},
+  url    = {http://www.hashcash.org/papers/hashcash.pdf}
+}
+@inproceedings{wust2018need,
+  author    = {W{\"u}st, Karl and Gervais, Arthur},
+  title     = {Do You Need a Blockchain?},
+  booktitle = {Crypto Valley Conference on Blockchain Technology (CVCBT)},
+  pages     = {45--54},
+  publisher = {IEEE},
+  year      = {2018},
+  doi       = {10.1109/CVCBT.2018.00011}
+}
+@inproceedings{zheng2017overview,
+  author    = {Zheng, Zibin and Xie, Shaoan and Dai, Hongning and Chen, Xiangping and Wang, Huaimin},
+  title     = {An Overview of Blockchain Technology: Architecture, Consensus, and Future Trends},
+  booktitle = {IEEE International Congress on Big Data},
+  pages     = {557--564},
+  year      = {2017},
+  doi       = {10.1109/BigDataCongress.2017.85}
+}
+@article{conti2018survey,
+  author  = {Conti, Mauro and Kumar, E. Sandeep and Lal, Chhagan and Ruj, Sushmita},
+  title   = {A Survey on Security and Privacy Issues of {Bitcoin}},
+  journal = {IEEE Communications Surveys \& Tutorials},
+  volume  = {20},
+  number  = {4},
+  pages   = {3416--3452},
+  year    = {2018},
+  doi     = {10.1109/COMST.2018.2842460}
+}
+@inproceedings{croman2016scaling,
+  author    = {Croman, Kyle and Decker, Christian and Eyal, Ittay and Gencer, Adem Efe and Juels, Ari and Kosba, Ahmed and Miller, Andrew and Saxena, Prateek and Shi, Elaine and G{\"u}n Sirer, Emin and Song, Dawn and Wattenhofer, Roger},
+  title     = {On Scaling Decentralized Blockchains},
+  booktitle = {Financial Cryptography and Data Security Workshops},
+  series    = {LNCS},
+  volume    = {9604},
+  pages     = {106--125},
+  publisher = {Springer},
+  year      = {2016},
+  doi       = {10.1007/978-3-662-53357-4_8}
+}
+@inproceedings{decker2013propagation,
+  author    = {Decker, Christian and Wattenhofer, Roger},
+  title     = {Information Propagation in the {Bitcoin} Network},
+  booktitle = {IEEE P2P 2013 Proceedings},
+  pages     = {1--10},
+  year      = {2013},
+  doi       = {10.1109/P2P.2013.6688704}
+}
+
+% ----- Week 2: consensus ----------------------------------------------------
+@article{lamport1982byzantine,
+  author  = {Lamport, Leslie and Shostak, Robert and Pease, Marshall},
+  title   = {The {Byzantine} Generals Problem},
+  journal = {ACM Transactions on Programming Languages and Systems},
+  volume  = {4},
+  number  = {3},
+  pages   = {382--401},
+  year    = {1982},
+  doi     = {10.1145/357172.357176}
+}
+@article{fischer1985impossibility,
+  author  = {Fischer, Michael J. and Lynch, Nancy A. and Paterson, Michael S.},
+  title   = {Impossibility of Distributed Consensus with One Faulty Process},
+  journal = {Journal of the ACM},
+  volume  = {32},
+  number  = {2},
+  pages   = {374--382},
+  year    = {1985},
+  doi     = {10.1145/3149.214121}
+}
+@article{dwork1988partial,
+  author  = {Dwork, Cynthia and Lynch, Nancy and Stockmeyer, Larry},
+  title   = {Consensus in the Presence of Partial Synchrony},
+  journal = {Journal of the ACM},
+  volume  = {35},
+  number  = {2},
+  pages   = {288--323},
+  year    = {1988},
+  doi     = {10.1145/42282.42283}
+}
+@article{gilbert2002cap,
+  author  = {Gilbert, Seth and Lynch, Nancy},
+  title   = {Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services},
+  journal = {ACM SIGACT News},
+  volume  = {33},
+  number  = {2},
+  pages   = {51--59},
+  year    = {2002},
+  doi     = {10.1145/564585.564601}
+}
+@article{lamport1998paxos,
+  author  = {Lamport, Leslie},
+  title   = {The Part-Time Parliament},
+  journal = {ACM Transactions on Computer Systems},
+  volume  = {16},
+  number  = {2},
+  pages   = {133--169},
+  year    = {1998},
+  doi     = {10.1145/279227.279229}
+}
+@inproceedings{ongaro2014raft,
+  author    = {Ongaro, Diego and Ousterhout, John},
+  title     = {In Search of an Understandable Consensus Algorithm},
+  booktitle = {USENIX Annual Technical Conference (ATC)},
+  pages     = {305--319},
+  year      = {2014}
+}
+@inproceedings{castro1999pbft,
+  author    = {Castro, Miguel and Liskov, Barbara},
+  title     = {Practical {Byzantine} Fault Tolerance},
+  booktitle = {Proceedings of the 3rd Symposium on Operating Systems Design and Implementation (OSDI)},
+  pages     = {173--186},
+  year      = {1999}
+}
+@inproceedings{yin2019hotstuff,
+  author    = {Yin, Maofan and Malkhi, Dahlia and Reiter, Michael K. and Gueta, Guy Golan and Abraham, Ittai},
+  title     = {{HotStuff}: {BFT} Consensus with Linearity and Responsiveness},
+  booktitle = {ACM Symposium on Principles of Distributed Computing (PODC)},
+  pages     = {347--356},
+  year      = {2019},
+  doi       = {10.1145/3293611.3331591}
+}
+@misc{buchman2018tendermint,
+  author        = {Buchman, Ethan and Kwon, Jae and Milosevic, Zarko},
+  title         = {The Latest Gossip on {BFT} Consensus},
+  year          = {2018},
+  eprint        = {1807.04938},
+  archiveprefix = {arXiv}
+}
+@inproceedings{garay2015backbone,
+  author    = {Garay, Juan and Kiayias, Aggelos and Leonardos, Nikos},
+  title     = {The {Bitcoin} Backbone Protocol: Analysis and Applications},
+  booktitle = {Advances in Cryptology -- EUROCRYPT 2015},
+  series    = {LNCS},
+  volume    = {9057},
+  pages     = {281--310},
+  publisher = {Springer},
+  year      = {2015},
+  doi       = {10.1007/978-3-662-46803-6_10}
+}
+@inproceedings{eyal2014selfish,
+  author    = {Eyal, Ittay and Sirer, Emin G{\"u}n},
+  title     = {Majority Is Not Enough: {Bitcoin} Mining Is Vulnerable},
+  booktitle = {Financial Cryptography and Data Security (FC)},
+  series    = {LNCS},
+  volume    = {8437},
+  pages     = {436--454},
+  publisher = {Springer},
+  year      = {2014},
+  doi       = {10.1007/978-3-662-45472-5_28}
+}
+@inproceedings{heilman2015eclipse,
+  author    = {Heilman, Ethan and Kendler, Alison and Zohar, Aviv and Goldberg, Sharon},
+  title     = {Eclipse Attacks on {Bitcoin}'s Peer-to-Peer Network},
+  booktitle = {24th USENIX Security Symposium},
+  pages     = {129--144},
+  year      = {2015}
+}
+@inproceedings{douceur2002sybil,
+  author    = {Douceur, John R.},
+  title     = {The {Sybil} Attack},
+  booktitle = {Peer-to-Peer Systems (IPTPS)},
+  series    = {LNCS},
+  volume    = {2429},
+  pages     = {251--260},
+  publisher = {Springer},
+  year      = {2002},
+  doi       = {10.1007/3-540-45748-8_24}
+}
+@misc{buterin2017casper,
+  author        = {Buterin, Vitalik and Griffith, Virgil},
+  title         = {Casper the Friendly Finality Gadget},
+  year          = {2017},
+  eprint        = {1710.09437},
+  archiveprefix = {arXiv}
+}
+@misc{buterin2020gasper,
+  author        = {Buterin, Vitalik and Hernandez, Diego and Kamphefner, Thor and Pham, Khiem and Qiao, Zhi and Ryan, Danny and Sin, Juhyeok and Wang, Ying and Zhang, Yan X.},
+  title         = {Combining {GHOST} and {Casper}},
+  year          = {2020},
+  eprint        = {2003.03052},
+  archiveprefix = {arXiv}
+}
+@inproceedings{kiayias2017ouroboros,
+  author    = {Kiayias, Aggelos and Russell, Alexander and David, Bernardo and Oliynykov, Roman},
+  title     = {{Ouroboros}: A Provably Secure Proof-of-Stake Blockchain Protocol},
+  booktitle = {Advances in Cryptology -- CRYPTO 2017},
+  series    = {LNCS},
+  volume    = {10401},
+  pages     = {357--388},
+  publisher = {Springer},
+  year      = {2017},
+  doi       = {10.1007/978-3-319-63688-7_12}
+}
+@inproceedings{danezis2022narwhal,
+  author    = {Danezis, George and Kokoris-Kogias, Lefteris and Sonnino, Alberto and Spiegelman, Alexander},
+  title     = {{Narwhal} and {Tusk}: A {DAG}-based Mempool and Efficient {BFT} Consensus},
+  booktitle = {Proceedings of the 17th European Conference on Computer Systems (EuroSys)},
+  pages     = {34--50},
+  year      = {2022},
+  doi       = {10.1145/3492321.3519594}
+}
+@inproceedings{daian2020flashboys,
+  author    = {Daian, Philip and Goldfeder, Steven and Kell, Tyler and Li, Yunqi and Zhao, Xueyuan and Bentov, Iddo and Breidenbach, Lorenz and Juels, Ari},
+  title     = {Flash Boys 2.0: Frontrunning in Decentralized Exchanges, Miner Extractable Value, and Consensus Instability},
+  booktitle = {IEEE Symposium on Security and Privacy (S\&P)},
+  pages     = {910--927},
+  year      = {2020},
+  doi       = {10.1109/SP40000.2020.00040}
+}
+@inproceedings{gervais2016security,
+  author    = {Gervais, Arthur and Karame, Ghassan O. and W{\"u}st, Karl and Glykantzis, Vasileios and Ritzdorf, Hubert and Capkun, Srdjan},
+  title     = {On the Security and Performance of Proof of Work Blockchains},
+  booktitle = {ACM SIGSAC Conference on Computer and Communications Security (CCS)},
+  pages     = {3--16},
+  year      = {2016},
+  doi       = {10.1145/2976749.2978341}
+}
+
+% ----- Week 3: smart contracts ----------------------------------------------
+@misc{buterin2014ethereum,
+  author = {Buterin, Vitalik},
+  title  = {Ethereum: A Next-Generation Smart Contract and Decentralized Application Platform},
+  year   = {2014},
+  url    = {https://ethereum.org/en/whitepaper/}
+}
+@misc{wood2014yellow,
+  author = {Wood, Gavin},
+  title  = {Ethereum: A Secure Decentralised Generalised Transaction Ledger (Yellow Paper)},
+  year   = {2014},
+  url    = {https://ethereum.github.io/yellowpaper/paper.pdf}
+}
+@book{antonopoulos2018ethereum,
+  author    = {Antonopoulos, Andreas M. and Wood, Gavin},
+  title     = {Mastering {Ethereum}: Building Smart Contracts and {DApps}},
+  publisher = {O'Reilly Media},
+  year      = {2018}
+}
+@article{szabo1997formalizing,
+  author  = {Szabo, Nick},
+  title   = {Formalizing and Securing Relationships on Public Networks},
+  journal = {First Monday},
+  volume  = {2},
+  number  = {9},
+  year    = {1997},
+  doi     = {10.5210/fm.v2i9.548}
+}
+@inproceedings{atzei2017survey,
+  author    = {Atzei, Nicola and Bartoletti, Massimo and Cimoli, Tiziana},
+  title     = {A Survey of Attacks on {Ethereum} Smart Contracts ({SoK})},
+  booktitle = {Principles of Security and Trust (POST)},
+  series    = {LNCS},
+  volume    = {10204},
+  pages     = {164--186},
+  publisher = {Springer},
+  year      = {2017},
+  doi       = {10.1007/978-3-662-54455-6_8}
+}
+@inproceedings{luu2016making,
+  author    = {Luu, Loi and Chu, Duc-Hiep and Olickel, Hrishi and Saxena, Prateek and Hobor, Aquinas},
+  title     = {Making Smart Contracts Smarter},
+  booktitle = {ACM SIGSAC Conference on Computer and Communications Security (CCS)},
+  pages     = {254--269},
+  year      = {2016},
+  doi       = {10.1145/2976749.2978309}
+}
+@inproceedings{feist2019slither,
+  author    = {Feist, Josselin and Grieco, Gustavo and Groce, Alex},
+  title     = {{Slither}: A Static Analysis Framework for Smart Contracts},
+  booktitle = {IEEE/ACM 2nd International Workshop on Emerging Trends in Software Engineering for Blockchain (WETSEB)},
+  pages     = {8--15},
+  year      = {2019},
+  doi       = {10.1109/WETSEB.2019.00008}
+}
+@inproceedings{androulaki2018fabric,
+  author    = {Androulaki, Elli and Barger, Artem and Bortnikov, Vita and Cachin, Christian and others},
+  title     = {{Hyperledger Fabric}: A Distributed Operating System for Permissioned Blockchains},
+  booktitle = {Proceedings of the 13th EuroSys Conference},
+  pages     = {30:1--30:15},
+  year      = {2018},
+  doi       = {10.1145/3190508.3190538}
+}
+@inproceedings{zhang2016towncrier,
+  author    = {Zhang, Fan and Cecchetti, Ethan and Croman, Kyle and Juels, Ari and Shi, Elaine},
+  title     = {{Town Crier}: An Authenticated Data Feed for Smart Contracts},
+  booktitle = {ACM SIGSAC Conference on Computer and Communications Security (CCS)},
+  pages     = {270--282},
+  year      = {2016},
+  doi       = {10.1145/2976749.2978326}
+}
+@misc{kwon2016cosmos,
+  author = {Kwon, Jae and Buchman, Ethan},
+  title  = {Cosmos: A Network of Distributed Ledgers},
+  year   = {2016},
+  url    = {https://cosmos.network/whitepaper}
+}
+@misc{eip1559,
+  author = {Buterin, Vitalik and Conner, Eric and Dudley, Rick and Slipper, Matthew and Norden, Ian and Bakhta, Abdelhamid},
+  title  = {{EIP-1559}: Fee Market Change for {ETH} 1.0 Chain},
+  year   = {2019},
+  url    = {https://eips.ethereum.org/EIPS/eip-1559}
+}
+@misc{swcregistry,
+  author = {{SmartContractSecurity}},
+  title  = {Smart Contract Weakness Classification Registry ({SWC})},
+  year   = {2020},
+  url    = {https://swcregistry.io}
+}
+
+% ----- Week 4: privacy, identity, scalability -------------------------------
+@article{goldwasser1989knowledge,
+  author  = {Goldwasser, Shafi and Micali, Silvio and Rackoff, Charles},
+  title   = {The Knowledge Complexity of Interactive Proof Systems},
+  journal = {SIAM Journal on Computing},
+  volume  = {18},
+  number  = {1},
+  pages   = {186--208},
+  year    = {1989},
+  doi     = {10.1137/0218012}
+}
+@inproceedings{groth2016size,
+  author    = {Groth, Jens},
+  title     = {On the Size of Pairing-Based Non-interactive Arguments},
+  booktitle = {Advances in Cryptology -- EUROCRYPT 2016},
+  series    = {LNCS},
+  volume    = {9666},
+  pages     = {305--326},
+  publisher = {Springer},
+  year      = {2016},
+  doi       = {10.1007/978-3-662-49896-5_11}
+}
+@inproceedings{bensasson2014zerocash,
+  author    = {Ben-Sasson, Eli and Chiesa, Alessandro and Garman, Christina and Green, Matthew and Miers, Ian and Tromer, Eran and Virza, Madars},
+  title     = {Zerocash: Decentralized Anonymous Payments from {Bitcoin}},
+  booktitle = {IEEE Symposium on Security and Privacy (S\&P)},
+  pages     = {459--474},
+  year      = {2014},
+  doi       = {10.1109/SP.2014.36}
+}
+@misc{bensasson2018stark,
+  author = {Ben-Sasson, Eli and Bentov, Iddo and Horesh, Yinon and Riabzev, Michael},
+  title  = {Scalable, Transparent, and Post-Quantum Secure Computational Integrity},
+  year   = {2018},
+  note   = {IACR Cryptology ePrint Archive, Report 2018/046},
+  url    = {https://eprint.iacr.org/2018/046}
+}
+@inproceedings{yao1982protocols,
+  author    = {Yao, Andrew C.},
+  title     = {Protocols for Secure Computations},
+  booktitle = {23rd Annual Symposium on Foundations of Computer Science (FOCS)},
+  pages     = {160--164},
+  year      = {1982},
+  doi       = {10.1109/SFCS.1982.38}
+}
+@inproceedings{gentry2009fhe,
+  author    = {Gentry, Craig},
+  title     = {Fully Homomorphic Encryption Using Ideal Lattices},
+  booktitle = {41st ACM Symposium on Theory of Computing (STOC)},
+  pages     = {169--178},
+  year      = {2009},
+  doi       = {10.1145/1536414.1536440}
+}
+@inproceedings{dwork2006calibrating,
+  author    = {Dwork, Cynthia and McSherry, Frank and Nissim, Kobbi and Smith, Adam},
+  title     = {Calibrating Noise to Sensitivity in Private Data Analysis},
+  booktitle = {Theory of Cryptography Conference (TCC)},
+  series    = {LNCS},
+  volume    = {3876},
+  pages     = {265--284},
+  publisher = {Springer},
+  year      = {2006},
+  doi       = {10.1007/11681878_14}
+}
+@inproceedings{mcmahan2017communication,
+  author    = {McMahan, Brendan and Moore, Eider and Ramage, Daniel and Hampson, Seth and Ag{\"u}era y Arcas, Blaise},
+  title     = {Communication-Efficient Learning of Deep Networks from Decentralized Data},
+  booktitle = {Proceedings of the 20th International Conference on Artificial Intelligence and Statistics (AISTATS)},
+  series    = {PMLR},
+  volume    = {54},
+  pages     = {1273--1282},
+  year      = {2017}
+}
+@misc{costan2016sgx,
+  author = {Costan, Victor and Devadas, Srinivas},
+  title  = {{Intel SGX} Explained},
+  year   = {2016},
+  note   = {IACR Cryptology ePrint Archive, Report 2016/086},
+  url    = {https://eprint.iacr.org/2016/086}
+}
+@misc{w3c2022did,
+  author = {{W3C}},
+  title  = {Decentralized Identifiers ({DIDs}) v1.0},
+  year   = {2022},
+  note   = {W3C Recommendation, 19 July 2022},
+  url    = {https://www.w3.org/TR/did-core/}
+}
+@misc{w3c2022vc,
+  author = {{W3C}},
+  title  = {Verifiable Credentials Data Model v1.1},
+  year   = {2022},
+  note   = {W3C Recommendation, 3 March 2022},
+  url    = {https://www.w3.org/TR/vc-data-model/}
+}
+@misc{benet2014ipfs,
+  author        = {Benet, Juan},
+  title         = {{IPFS} -- Content Addressed, Versioned, {P2P} File System},
+  year          = {2014},
+  eprint        = {1407.3561},
+  archiveprefix = {arXiv}
+}
+@inproceedings{zyskind2015decentralizing,
+  author    = {Zyskind, Guy and Nathan, Oz and Pentland, Alex},
+  title     = {Decentralizing Privacy: Using Blockchain to Protect Personal Data},
+  booktitle = {IEEE Security and Privacy Workshops (SPW)},
+  pages     = {180--184},
+  year      = {2015},
+  doi       = {10.1109/SPW.2015.27}
+}
+@inproceedings{kosba2016hawk,
+  author    = {Kosba, Ahmed and Miller, Andrew and Shi, Elaine and Wen, Zikai and Papamanthou, Charalampos},
+  title     = {{Hawk}: The Blockchain Model of Cryptography and Privacy-Preserving Smart Contracts},
+  booktitle = {IEEE Symposium on Security and Privacy (S\&P)},
+  pages     = {839--858},
+  year      = {2016},
+  doi       = {10.1109/SP.2016.55}
+}
+@misc{poon2016lightning,
+  author = {Poon, Joseph and Dryja, Thaddeus},
+  title  = {The {Bitcoin} Lightning Network: Scalable Off-Chain Instant Payments},
+  year   = {2016},
+  url    = {https://lightning.network/lightning-network-paper.pdf}
+}
+@inproceedings{kalodner2018arbitrum,
+  author    = {Kalodner, Harry and Goldfeder, Steven and Chen, Xiaoqi and Weinberg, S. Matthew and Felten, Edward W.},
+  title     = {{Arbitrum}: Scalable, Private Smart Contracts},
+  booktitle = {27th USENIX Security Symposium},
+  pages     = {1353--1370},
+  year      = {2018}
+}
+@inproceedings{luu2016sharding,
+  author    = {Luu, Loi and Narayanan, Viswesh and Zheng, Chaodong and Baweja, Kunal and Gilbert, Seth and Saxena, Prateek},
+  title     = {A Secure Sharding Protocol for Open Blockchains},
+  booktitle = {ACM SIGSAC Conference on Computer and Communications Security (CCS)},
+  pages     = {17--30},
+  year      = {2016},
+  doi       = {10.1145/2976749.2978389}
+}
+@misc{albassam2018fraud,
+  author        = {Al-Bassam, Mustafa and Sonnino, Alberto and Buterin, Vitalik},
+  title         = {Fraud and Data Availability Proofs: Maximising Light Client Security and Scaling Blockchains with Dishonest Majorities},
+  year          = {2018},
+  eprint        = {1809.09044},
+  archiveprefix = {arXiv}
+}
+@misc{gdpr2016,
+  author = {{European Parliament and Council}},
+  title  = {Regulation ({EU}) 2016/679 (General Data Protection Regulation)},
+  year   = {2016},
+  url    = {https://eur-lex.europa.eu/eli/reg/2016/679/oj}
+}
+
+% ----- Week 5: LLM agents ---------------------------------------------------
+@inproceedings{vaswani2017attention,
+  author    = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki and Uszkoreit, Jakob and Jones, Llion and Gomez, Aidan N. and Kaiser, {\L}ukasz and Polosukhin, Illia},
+  title     = {Attention Is All You Need},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {30},
+  year      = {2017}
+}
+@inproceedings{brown2020language,
+  author    = {Brown, Tom B. and Mann, Benjamin and Ryder, Nick and Subbiah, Melanie and others},
+  title     = {Language Models Are Few-Shot Learners},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  pages     = {1877--1901},
+  year      = {2020}
+}
+@inproceedings{ouyang2022training,
+  author    = {Ouyang, Long and Wu, Jeff and Jiang, Xu and Almeida, Diogo and others},
+  title     = {Training Language Models to Follow Instructions with Human Feedback},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {35},
+  year      = {2022}
+}
+@inproceedings{wei2022chain,
+  author    = {Wei, Jason and Wang, Xuezhi and Schuurmans, Dale and Bosma, Maarten and Ichter, Brian and Xia, Fei and Chi, Ed and Le, Quoc and Zhou, Denny},
+  title     = {Chain-of-Thought Prompting Elicits Reasoning in Large Language Models},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {35},
+  year      = {2022}
+}
+@inproceedings{wang2023selfconsistency,
+  author    = {Wang, Xuezhi and Wei, Jason and Schuurmans, Dale and Le, Quoc and Chi, Ed and Narang, Sharan and Chowdhery, Aakanksha and Zhou, Denny},
+  title     = {Self-Consistency Improves Chain of Thought Reasoning in Language Models},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2023}
+}
+@inproceedings{yao2023react,
+  author    = {Yao, Shunyu and Zhao, Jeffrey and Yu, Dian and Du, Nan and Shafran, Izhak and Narasimhan, Karthik and Cao, Yuan},
+  title     = {{ReAct}: Synergizing Reasoning and Acting in Language Models},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2023}
+}
+@inproceedings{schick2023toolformer,
+  author    = {Schick, Timo and Dwivedi-Yu, Jane and Dess{\`\i}, Roberto and Raileanu, Roberta and Lomeli, Maria and Zettlemoyer, Luke and Cancedda, Nicola and Scialom, Thomas},
+  title     = {Toolformer: Language Models Can Teach Themselves to Use Tools},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {36},
+  year      = {2023}
+}
+@inproceedings{shinn2023reflexion,
+  author    = {Shinn, Noah and Cassano, Federico and Gopinath, Ashwin and Narasimhan, Karthik and Yao, Shunyu},
+  title     = {Reflexion: Language Agents with Verbal Reinforcement Learning},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {36},
+  year      = {2023}
+}
+@inproceedings{lewis2020rag,
+  author    = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and others},
+  title     = {Retrieval-Augmented Generation for Knowledge-Intensive {NLP} Tasks},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  pages     = {9459--9474},
+  year      = {2020}
+}
+@article{ji2023hallucination,
+  author  = {Ji, Ziwei and Lee, Nayeon and Frieske, Rita and Yu, Tiezheng and Su, Dan and Xu, Yan and Ishii, Etsuko and Bang, Ye Jin and Madotto, Andrea and Fung, Pascale},
+  title   = {Survey of Hallucination in Natural Language Generation},
+  journal = {ACM Computing Surveys},
+  volume  = {55},
+  number  = {12},
+  pages   = {248:1--248:38},
+  year    = {2023},
+  doi     = {10.1145/3571730}
+}
+@inproceedings{park2023generative,
+  author    = {Park, Joon Sung and O'Brien, Joseph and Cai, Carrie Jun and Morris, Meredith Ringel and Liang, Percy and Bernstein, Michael S.},
+  title     = {Generative Agents: Interactive Simulacra of Human Behavior},
+  booktitle = {Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology (UIST)},
+  pages     = {2:1--2:22},
+  year      = {2023},
+  doi       = {10.1145/3586183.3606763}
+}
+@misc{wu2023autogen,
+  author        = {Wu, Qingyun and Bansal, Gagan and Zhang, Jieyu and Wu, Yiran and Li, Beibin and Zhu, Erkang and Jiang, Li and Zhang, Xiaoyun and Zhang, Shaokun and Liu, Jiale and Awadallah, Ahmed Hassan and White, Ryen W. and Burger, Doug and Wang, Chi},
+  title         = {{AutoGen}: Enabling Next-Gen {LLM} Applications via Multi-Agent Conversation},
+  year          = {2023},
+  eprint        = {2308.08155},
+  archiveprefix = {arXiv}
+}
+@inproceedings{hong2024metagpt,
+  author    = {Hong, Sirui and Zhuge, Mingchen and Chen, Jonathan and Zheng, Xiawu and others},
+  title     = {{MetaGPT}: Meta Programming for a Multi-Agent Collaborative Framework},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2024}
+}
+@inproceedings{du2024debate,
+  author    = {Du, Yilun and Li, Shuang and Torralba, Antonio and Tenenbaum, Joshua B. and Mordatch, Igor},
+  title     = {Improving Factuality and Reasoning in Language Models through Multiagent Debate},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning (ICML)},
+  series    = {PMLR},
+  volume    = {235},
+  year      = {2024}
+}
+@article{wang2024survey,
+  author  = {Wang, Lei and Ma, Chen and Feng, Xueyang and Zhang, Zeyu and others},
+  title   = {A Survey on Large Language Model Based Autonomous Agents},
+  journal = {Frontiers of Computer Science},
+  volume  = {18},
+  number  = {6},
+  pages   = {186345},
+  year    = {2024},
+  doi     = {10.1007/s11704-024-40231-1}
+}
+@book{wooldridge2009mas,
+  author    = {Wooldridge, Michael},
+  title     = {An Introduction to {MultiAgent} Systems},
+  edition   = {2},
+  publisher = {Wiley},
+  year      = {2009}
+}
+@inproceedings{greshake2023indirect,
+  author    = {Greshake, Kai and Abdelnabi, Sahar and Mishra, Shailesh and Endres, Christoph and Holz, Thorsten and Fritz, Mario},
+  title     = {Not What You've Signed Up For: Compromising Real-World {LLM}-Integrated Applications with Indirect Prompt Injection},
+  booktitle = {Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec)},
+  pages     = {79--90},
+  year      = {2023},
+  doi       = {10.1145/3605764.3623985}
+}
+@misc{perez2022ignore,
+  author        = {Perez, F{\'a}bio and Ribeiro, Ian},
+  title         = {Ignore Previous Prompt: Attack Techniques for Language Models},
+  year          = {2022},
+  eprint        = {2211.09527},
+  archiveprefix = {arXiv}
+}
+@inproceedings{liu2024formalizing,
+  author    = {Liu, Yupei and Jia, Yuqi and Geng, Runpeng and Jia, Jinyuan and Gong, Neil Zhenqiang},
+  title     = {Formalizing and Benchmarking Prompt Injection Attacks and Defenses},
+  booktitle = {33rd USENIX Security Symposium},
+  year      = {2024}
+}
+@misc{zou2023universal,
+  author        = {Zou, Andy and Wang, Zifan and Carlini, Nicholas and Nasr, Milad and Kolter, J. Zico and Fredrikson, Matt},
+  title         = {Universal and Transferable Adversarial Attacks on Aligned Language Models},
+  year          = {2023},
+  eprint        = {2307.15043},
+  archiveprefix = {arXiv}
+}
+@misc{owasp2025llm,
+  author = {{OWASP Foundation}},
+  title  = {{OWASP} Top 10 for Large Language Model Applications (2025)},
+  year   = {2024},
+  url    = {https://genai.owasp.org/llm-top-10/}
+}
+@misc{mcp2025spec,
+  author = {{Model Context Protocol}},
+  title  = {Model Context Protocol Specification},
+  year   = {2025},
+  url    = {https://modelcontextprotocol.io/specification}
+}
+@misc{a2a2025spec,
+  author = {{A2A Project}},
+  title  = {Agent2Agent ({A2A}) Protocol Specification},
+  year   = {2025},
+  url    = {https://a2a-protocol.org}
+}
+@misc{strom2018attack,
+  author = {Strom, Blake E. and Applebaum, Andy and Miller, Doug P. and Nickels, Kathryn C. and Pennington, Adam G. and Thomas, Cody B.},
+  title  = {{MITRE ATT\&CK}: Design and Philosophy},
+  year   = {2018},
+  note   = {MITRE Technical Report MTR180360},
+  url    = {https://attack.mitre.org}
+}
+@misc{oasis2021stix,
+  author = {{OASIS}},
+  title  = {{STIX} Version 2.1},
+  year   = {2021},
+  note   = {OASIS Standard, 10 June 2021},
+  url    = {https://docs.oasis-open.org/cti/stix/v2.1/stix-v2.1.html}
+}
+@inproceedings{sommer2010outside,
+  author    = {Sommer, Robin and Paxson, Vern},
+  title     = {Outside the Closed World: On Using Machine Learning for Network Intrusion Detection},
+  booktitle = {IEEE Symposium on Security and Privacy (S\&P)},
+  pages     = {305--316},
+  year      = {2010},
+  doi       = {10.1109/SP.2010.25}
+}
+@inproceedings{arp2022dos,
+  author    = {Arp, Daniel and Quiring, Erwin and Pendlebury, Feargus and Warnecke, Alexander and Pierazzi, Fabio and Wressnegger, Christian and Cavallaro, Lorenzo and Rieck, Konrad},
+  title     = {Dos and Don'ts of Machine Learning in Computer Security},
+  booktitle = {31st USENIX Security Symposium},
+  pages     = {3971--3988},
+  year      = {2022}
+}
+@inproceedings{deng2024pentestgpt,
+  author    = {Deng, Gelei and Liu, Yi and Mayoral-Vilches, V{\'\i}ctor and Liu, Peng and Li, Yuekang and Xu, Yuan and Zhang, Tianwei and Liu, Yang and Pinzger, Martin and Rass, Stefan},
+  title     = {{PentestGPT}: Evaluating and Harnessing Large Language Models for Automated Penetration Testing},
+  booktitle = {33rd USENIX Security Symposium},
+  year      = {2024}
+}
+@misc{nist2023airmf,
+  author = {{National Institute of Standards and Technology}},
+  title  = {Artificial Intelligence Risk Management Framework ({AI RMF} 1.0)},
+  year   = {2023},
+  note   = {NIST AI 100-1},
+  doi    = {10.6028/NIST.AI.100-1}
+}
+
+% ----- Week 6: blockchain of agents / security -----------------------------
+@inproceedings{sharafaldin2018toward,
+  author    = {Sharafaldin, Iman and Lashkari, Arash Habibi and Ghorbani, Ali A.},
+  title     = {Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization},
+  booktitle = {Proceedings of the 4th International Conference on Information Systems Security and Privacy (ICISSP)},
+  pages     = {108--116},
+  year      = {2018},
+  doi       = {10.5220/0006639801080116}
+}
+@inproceedings{moustafa2015unsw,
+  author    = {Moustafa, Nour and Slay, Jill},
+  title     = {{UNSW-NB15}: A Comprehensive Data Set for Network Intrusion Detection Systems},
+  booktitle = {Military Communications and Information Systems Conference (MilCIS)},
+  pages     = {1--6},
+  year      = {2015},
+  doi       = {10.1109/MilCIS.2015.7348942}
+}
+@inproceedings{kamvar2003eigentrust,
+  author    = {Kamvar, Sepandar D. and Schlosser, Mario T. and Garcia-Molina, Hector},
+  title     = {The {EigenTrust} Algorithm for Reputation Management in {P2P} Networks},
+  booktitle = {Proceedings of the 12th International Conference on World Wide Web (WWW)},
+  pages     = {640--651},
+  year      = {2003},
+  doi       = {10.1145/775152.775242}
+}
+@inproceedings{josang2002beta,
+  author    = {J{\o}sang, Audun and Ismail, Roslan},
+  title     = {The Beta Reputation System},
+  booktitle = {Proceedings of the 15th Bled Electronic Commerce Conference},
+  year      = {2002}
+}
+@article{meng2018intrusion,
+  author  = {Meng, Weizhi and Tischhauser, Elmar Wolfgang and Wang, Qingju and Wang, Yu and Han, Jinguang},
+  title   = {When Intrusion Detection Meets Blockchain Technology: A Review},
+  journal = {IEEE Access},
+  volume  = {6},
+  pages   = {10179--10188},
+  year    = {2018},
+  doi     = {10.1109/ACCESS.2018.2799854}
+}
+@inproceedings{alexopoulos2017towards,
+  author    = {Alexopoulos, Nikolaos and Vasilomanolakis, Emmanouil and Iv{\'a}nk{\'o}, Natalia R{\'e}ka and M{\"u}hlh{\"a}user, Max},
+  title     = {Towards Blockchain-Based Collaborative Intrusion Detection Systems},
+  booktitle = {Critical Information Infrastructures Security (CRITIS)},
+  series    = {LNCS},
+  volume    = {10707},
+  pages     = {107--118},
+  publisher = {Springer},
+  year      = {2018},
+  doi       = {10.1007/978-3-319-99843-5_10}
+}
+@article{salah2019blockchain,
+  author  = {Salah, Khaled and Rehman, M. Habib Ur and Nizamuddin, Nishara and Al-Fuqaha, Ala},
+  title   = {Blockchain for {AI}: Review and Open Research Challenges},
+  journal = {IEEE Access},
+  volume  = {7},
+  pages   = {10127--10149},
+  year    = {2019},
+  doi     = {10.1109/ACCESS.2018.2890507}
+}
+@article{dinh2018ai,
+  author  = {Dinh, Thang N. and Thai, My T.},
+  title   = {{AI} and Blockchain: A Disruptive Integration},
+  journal = {Computer},
+  volume  = {51},
+  number  = {9},
+  pages   = {48--53},
+  year    = {2018},
+  doi     = {10.1109/MC.2018.3620971}
+}
+@inproceedings{calvaresi2018multiagent,
+  author    = {Calvaresi, Davide and Dubovitskaya, Alevtina and Calbimonte, Jean Paul and Taveter, Kuldar and Schumacher, Michael},
+  title     = {Multi-Agent Systems and Blockchain: Results from a Systematic Literature Review},
+  booktitle = {Advances in Practical Applications of Agents, Multi-Agent Systems, and Complexity (PAAMS)},
+  series    = {LNCS},
+  volume    = {10978},
+  pages     = {110--126},
+  publisher = {Springer},
+  year      = {2018},
+  doi       = {10.1007/978-3-319-94580-4_9}
+}
+@article{kim2020blockchained,
+  author  = {Kim, Hyesung and Park, Jihong and Bennis, Mehdi and Kim, Seong-Lyun},
+  title   = {Blockchained On-Device Federated Learning},
+  journal = {IEEE Communications Letters},
+  volume  = {24},
+  number  = {6},
+  pages   = {1279--1283},
+  year    = {2020},
+  doi     = {10.1109/LCOMM.2019.2921755}
+}
+@inproceedings{blanchard2017machine,
+  author    = {Blanchard, Peva and El Mhamdi, El Mahdi and Guerraoui, Rachid and Stainer, Julien},
+  title     = {Machine Learning with Adversaries: {Byzantine} Tolerant Gradient Descent},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {30},
+  year      = {2017}
+}
+@misc{kang2022zkml,
+  author        = {Kang, Daniel and Hashimoto, Tatsunori and Stoica, Ion and Sun, Yi},
+  title         = {Scaling up Trustless {DNN} Inference with Zero-Knowledge Proofs},
+  year          = {2022},
+  eprint        = {2210.08674},
+  archiveprefix = {arXiv}
+}
+@misc{conway2024opml,
+  author        = {Conway, KD and So, Cathie and Yu, Xiaohang and Wong, Kartin},
+  title         = {{opML}: Optimistic Machine Learning on Blockchain},
+  year          = {2024},
+  eprint        = {2401.17555},
+  archiveprefix = {arXiv}
+}
+@misc{motwani2024secret,
+  author        = {Motwani, Sumeet Ramesh and Baranchuk, Mikhail and Strohmeier, Martin and Bolina, Vijay and Torr, Philip H. S. and Hammond, Lewis and Schroeder de Witt, Christian},
+  title         = {Secret Collusion among {AI} Agents: Multi-Agent Deception via Steganography},
+  year          = {2024},
+  eprint        = {2402.07510},
+  archiveprefix = {arXiv}
+}
+@misc{amodei2016concrete,
+  author        = {Amodei, Dario and Olah, Chris and Steinhardt, Jacob and Christiano, Paul and Schulman, John and Man{\'e}, Dan},
+  title         = {Concrete Problems in {AI} Safety},
+  year          = {2016},
+  eprint        = {1606.06565},
+  archiveprefix = {arXiv}
+}
+@inproceedings{lantz2010network,
+  author    = {Lantz, Bob and Heller, Brandon and McKeown, Nick},
+  title     = {A Network in a Laptop: Rapid Prototyping for Software-Defined Networks},
+  booktitle = {Proceedings of the 9th ACM SIGCOMM Workshop on Hot Topics in Networks (HotNets)},
+  pages     = {19:1--19:6},
+  year      = {2010},
+  doi       = {10.1145/1868447.1868466}
+}
+@article{kreutz2015sdn,
+  author  = {Kreutz, Diego and Ramos, Fernando M. V. and Ver{\'\i}ssimo, Paulo Esteves and Rothenberg, Christian Esteve and Azodolmolky, Siamak and Uhlig, Steve},
+  title   = {Software-Defined Networking: A Comprehensive Survey},
+  journal = {Proceedings of the IEEE},
+  volume  = {103},
+  number  = {1},
+  pages   = {14--76},
+  year    = {2015},
+  doi     = {10.1109/JPROC.2014.2371999}
+}
+@misc{nist2025ir,
+  author = {Nelson, Alex and Rekhi, Sanjay and Souppaya, Murugiah and Scarfone, Karen},
+  title  = {Incident Response Recommendations and Considerations for Cybersecurity Risk Management: A {CSF} 2.0 Community Profile},
+  year   = {2025},
+  note   = {NIST Special Publication 800-61 Rev. 3},
+  doi    = {10.6028/NIST.SP.800-61r3}
+}
+@misc{euaiact2024,
+  author = {{European Parliament and Council}},
+  title  = {Regulation ({EU}) 2024/1689 laying down harmonised rules on artificial intelligence ({AI} Act)},
+  year   = {2024},
+  url    = {https://eur-lex.europa.eu/eli/reg/2024/1689/oj}
+}
+@misc{anderson2018ember,
+  author        = {Anderson, Hyrum S. and Roth, Phil},
+  title         = {{EMBER}: An Open Dataset for Training Static {PE} Malware Detection Models},
+  year          = {2018},
+  eprint        = {1804.04637},
+  archiveprefix = {arXiv}
+}
+@inproceedings{mirsky2018kitsune,
+  author    = {Mirsky, Yisroel and Doitshman, Tomer and Elovici, Yuval and Shabtai, Asaf},
+  title     = {{Kitsune}: An Ensemble of Autoencoders for Online Network Intrusion Detection},
+  booktitle = {Network and Distributed System Security Symposium (NDSS)},
+  year      = {2018},
+  doi       = {10.14722/ndss.2018.23204}
+}
+@inproceedings{provos2004virtual,
+  author    = {Provos, Niels},
+  title     = {A Virtual Honeypot Framework},
+  booktitle = {13th USENIX Security Symposium},
+  pages     = {1--14},
+  year      = {2004}
+}
+@article{weng2021deepchain,
+  author  = {Weng, Jiasi and Weng, Jian and Zhang, Jilian and Li, Ming and Zhang, Yue and Luo, Weiqi},
+  title   = {{DeepChain}: Auditable and Privacy-Preserving Deep Learning with Blockchain-Based Incentive},
+  journal = {IEEE Transactions on Dependable and Secure Computing},
+  volume  = {18},
+  number  = {5},
+  pages   = {2438--2455},
+  year    = {2021},
+  doi     = {10.1109/TDSC.2019.2952332}
+}

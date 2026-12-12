@@ -1,0 +1,306 @@
+% ===================== Section 5: Bitcoin end to end (10) ===================
+\weeksection{Bitcoin End to End}{Putting the pieces together: mining, incentives, Script, security properties, limitations, and the mapping to a chain of AI agents.}
+
+\begin{frame}{Bitcoin at a glance}{The reference design \cite{nakamoto2008bitcoin,narayanan2016bitcoin}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        Launched & January 2009 (genesis block) \\
+        Consensus & Proof-of-work, double SHA-256, most-work chain \\
+        Block interval & $\approx$10 minutes on average \\
+        Difficulty retarget & Every 2016 blocks ($\approx$2 weeks) \\
+        Supply & Capped at 21 million BTC \\
+        Block subsidy & Halves every 210\,000 blocks; 3.125 BTC since the 2024 halving \\
+        State model & UTXO \\
+        Scripting & Bitcoin Script (stack-based, not Turing-complete) \\
+        Throughput & $\approx$3--7 transactions per second on-chain \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        Bitcoin's novelty was not one primitive. It was \textbf{incentive-compatible, open-membership consensus}: anyone can join, and following the rules is the most profitable strategy for anyone who controls less than half of the hash power.
+      \end{keyidea}
+      \begin{notebox}{Recommended reading}
+        Narayanan \etal{}, \emph{Bitcoin and Cryptocurrency Technologies}, chapters 1--5 \cite{narayanan2016bitcoin}; Antonopoulos, \emph{Mastering Bitcoin}, chapters 6--10 \cite{antonopoulos2017bitcoin}.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The life of a Bitcoin transaction}{End-to-end view}
+  \centering
+  \begin{tikzpicture}[node distance=0.3cm and 0.3cm,every node/.style={font=\scriptsize}]
+    \node[acagent] (w) {wallet};
+    \node[acbox,right=0.5cm of w,text width=2.1cm] (s1) {\textbf{1} build tx:\\select UTXOs, outputs, change, fee};
+    \node[acbox,right=of s1,text width=1.7cm] (s2) {\textbf{2} sign inputs\\(ECDSA/Schnorr)};
+    \node[acbox,right=of s2,text width=1.8cm] (s3) {\textbf{3} gossip:\\\code{inv / getdata}};
+    \node[acbox,right=of s3,text width=1.9cm] (s4) {\textbf{4} nodes validate\\$\to$ mempool};
+    \node[acbox,below=0.8cm of s4,text width=1.9cm,fill=acAmber!12] (s5) {\textbf{5} miner picks by fee, builds a block, solves PoW};
+    \node[acbox,left=of s5,text width=1.9cm] (s6) {\textbf{6} block gossiped, validated, appended};
+    \node[acbox,left=of s6,text width=1.7cm,fill=acTeal!12] (s7) {\textbf{7} 1st confirmation};
+    \node[acbox,left=of s7,text width=2.1cm,fill=acGreen!15] (s8) {\textbf{8} $+5$ blocks\\$\Rightarrow$ practically final};
+    \draw[acarrow] (w) -- (s1); \draw[acarrow] (s1) -- (s2); \draw[acarrow] (s2) -- (s3); \draw[acarrow] (s3) -- (s4);
+    \draw[acarrow] (s4) -- (s5); \draw[acarrow] (s5) -- (s6); \draw[acarrow] (s6) -- (s7); \draw[acarrow] (s7) -- (s8);
+  \end{tikzpicture}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\footnotesize
+        \item Steps 1--2 happen \textbf{offline} on the user's device; the private key never leaves it.
+        \item Steps 3--6 are carried out by \textbf{untrusted} nodes, each of which re-checks everything.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{same pipeline}
+        An agent alert follows the same eight steps: build, sign, gossip, validate, propose, commit and finalise (\SP{02}, \SP{11}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Proof-of-work mining}{A lottery weighted by computation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Find a \code{nonce} such that
+      \[ \mathrm{SHA256}(\mathrm{SHA256}(\text{header})) < T \]
+      where $T$ is the current \textbf{target}.
+      \begin{itemize}\footnotesize
+        \item The expected number of hash attempts is $2^{256}/T$. Only brute force works (puzzle-friendliness).
+        \item The solution is \textbf{costly to find} but \textbf{instant to verify}: one hash.
+        \item The probability of winning the next block equals your share of the total hash power.
+        \item \textbf{Retarget} every 2016 blocks:
+        \[ T_{\text{new}} = T_{\text{old}}\cdot\frac{\text{actual time of last 2016 blocks}}{2016\times 10\ \text{min}} \]
+        (clamped to a factor of 4 in each direction).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{lab parameter}
+        \footnotesize In the lab, \code{DIFFICULTY = 4} means \enquote{hash starts with 4 hex zeros}, \ie $T = 2^{240}$. That takes about $16^4 = 65\,536$ tries, well under a second in Python.
+      \end{examplebox}
+      \begin{keyidea}
+        PoW turns \textbf{Sybil resistance} into physics: one CPU (or ASIC), one vote. Fake identities do not create more hash power.
+      \end{keyidea}
+      \begin{attackbox}{cost}
+        \footnotesize The security of PoW is paid for with energy. That is unacceptable for a security-agent consortium, so we will use BFT or PoS instead.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Incentives}{Why do miners follow the rules?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.2cm,height=4.3cm,xlabel={\scriptsize year},ylabel={\scriptsize subsidy (BTC)},
+            ymode=log,log basis y=2,ytick={50,25,12.5,6.25,3.125},yticklabels={50,25,12.5,6.25,3.125},
+            xtick={2009,2012,2016,2020,2024,2028},xticklabel style={font=\tiny,/pgf/number format/1000 sep={}},
+            yticklabel style={font=\tiny},ymin=1.2,ymax=70,xmin=2008.5,xmax=2030]
+          \addplot[const plot,acTeal,thick] coordinates {(2009,50) (2012.9,25) (2016.5,12.5) (2020.4,6.25) (2024.3,3.125) (2028.3,1.5625) (2030,1.5625)};
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize Block subsidy halves roughly every four years; fees must eventually take over.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \textbf{Miner revenue} = block subsidy + transaction fees.
+      \begin{itemize}\footnotesize
+        \item Rewards are paid in the chain's own coin, so miners profit only if the chain stays \textbf{valuable and honest}.
+        \item A miner who includes an invalid transaction loses the whole reward, because other nodes reject the block.
+        \item Honest mining is a (rough) equilibrium for miners with less than 50\% of hash power. \emph{Selfish mining} shows the threshold can be lower (Week~2 \cite{eyal2014selfish}).
+      \end{itemize}
+      \begin{projectbox}{agent incentives}
+        Why would an agent work honestly? \projectname{} uses \textbf{stake}, \textbf{rewards} and \textbf{slashing} tied to reputation, not to mining (\SP{08}, \SP{09}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Bitcoin Script}{Programmable spending conditions (a first taste of smart contracts)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      Each output carries a \textbf{locking script}. The spender supplies an \textbf{unlocking script}. The output is spendable if running both together leaves \code{TRUE} on the stack.
+      \par\medskip
+      \textbf{Pay-to-Public-Key-Hash (P2PKH):}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\scriptsize]
+unlocking:  <sig> <pubKey>
+locking:    OP_DUP OP_HASH160 <pubKeyHash>
+            OP_EQUALVERIFY OP_CHECKSIG
+\end{lstlisting}
+      \footnotesize
+      \begin{enumerate}
+        \item push \code{sig} and \code{pubKey};
+        \item duplicate \code{pubKey}, hash it, compare with \code{pubKeyHash};
+        \item check \code{sig} against \code{pubKey} and the transaction.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{itemize}\footnotesize
+        \item Script is \textbf{deliberately not Turing-complete}: no loops, so execution always halts and costs are bounded.
+        \item It can still express \textbf{multi-signature} (m-of-n), \textbf{time locks} and \textbf{hash locks}, the building blocks of payment channels (Week~4).
+      \end{itemize}
+      \begin{examplebox}{2-of-3 multisig}
+        \footnotesize \code{2 <pkA> <pkB> <pkC> 3 OP_CHECKMULTISIG}\par
+        Any two of three agents must co-sign. This is a primitive form of \enquote{quorum approval} for a response action.
+      \end{examplebox}
+      \begin{notebox}{Next}
+        Week~3: Ethereum generalises this to Turing-complete contracts with gas metering \cite{buterin2014ethereum}.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Security properties, stated precisely}{What does a blockchain really guarantee?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      Garay, Kiayias and Leonardos formalised Nakamoto consensus as the \enquote{Bitcoin backbone} \cite{garay2015backbone}. If honest parties hold the majority of hash power and the network delay is bounded, the protocol satisfies:
+      \begin{itemize}
+        \item \term{Common prefix}: chains of honest nodes agree, except possibly for the last $k$ blocks.
+        \item \term{Chain quality}: a sufficient fraction of blocks in any long segment were produced by honest miners.
+        \item \term{Chain growth}: the chain keeps growing at a predictable rate.
+      \end{itemize}
+      These give \textbf{persistence} (safety) and \textbf{liveness} of a public ledger.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \renewcommand{\arraystretch}{1.15}
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Informal property} & \textbf{Comes from} \\
+        \midrule
+        Tamper-evidence & Hash links + Merkle roots \\
+        Immutability (practical) & Common prefix + cost of rewriting \\
+        Authenticity & Digital signatures \\
+        Availability & Replication across many nodes \\
+        Censorship resistance & Chain quality + open membership \\
+        Auditability & Everything is public and re-verifiable \\
+        Pseudonymity & Addresses are hashes of keys \\
+        \bottomrule
+      \end{tabularx}
+      \begin{attackbox}{pseudonymity $\neq$ anonymity}
+        \footnotesize Transaction-graph analysis links many addresses to real-world entities (Week~4).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Limitations and the blockchain trilemma}{You cannot maximise everything at once}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=1.15]
+        \coordinate (D) at (90:1.6); \coordinate (S) at (210:1.6); \coordinate (C) at (330:1.6);
+        \fill[acTeal!8] (D) -- (S) -- (C) -- cycle;
+        \draw[acNavy,line width=1pt] (D) -- (S) -- (C) -- cycle;
+        \node[acpill=acNavy,above] at (D) {Decentralisation};
+        \node[acpill=acRed,below left=-0.1cm and -0.4cm] at (S) {Security};
+        \node[acpill=acGreen,below right=-0.1cm and -0.4cm] at (C) {Scalability};
+        \node[font=\tiny,align=center] at (0,-0.15) {pick a point\\inside};
+        \fill[acAmber] ($(D)!0.35!(S)$) circle (2pt) node[left,font=\tiny] {Bitcoin};
+        \fill[acPurple] ($(S)!0.5!(C)+(0,0.25)$) circle (2pt) node[above,font=\tiny] {consortium BFT};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \footnotesize
+      \textbf{Known limitations of Nakamoto-style chains} \cite{croman2016scaling,conti2018survey}
+      \begin{itemize}
+        \item \textbf{Throughput and latency}: a few transactions per second; about 1 hour to practical finality.
+        \item \textbf{Energy}: PoW security is bought with electricity.
+        \item \textbf{Privacy}: everything is public; pseudonyms can be linked.
+        \item \textbf{Governance}: upgrades need social consensus; there is a risk of contentious forks.
+        \item \textbf{Garbage in}: the chain cannot judge whether an input is true (the oracle problem).
+      \end{itemize}
+      \begin{keyidea}
+        Permissioned BFT chains trade some decentralisation (a known validator set) for scalability and fast finality. That is the right trade-off for an \textbf{agent consortium}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Blockchain for cyber security}{From ledger properties to security functions}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Security function} & \textbf{How the ledger helps} & \textbf{Limitation to keep in mind} \\
+    \midrule
+    Tamper-evident logging & Anchor log-batch hashes on-chain; any later edit is detectable & An attacker can still drop logs \emph{before} anchoring \\
+    Collaborative intrusion detection \cite{meng2018intrusion} & Shared, auditable alerts between organisations without a central hub & Volume: alerts must be summarised; privacy of shared data \\
+    Threat-intelligence sharing & Signed, time-stamped indicators with provenance & Poisoning by malicious contributors $\Rightarrow$ reputation \\
+    PKI / identity & Decentralised key registries and revocation lists & Key recovery and governance \\
+    IoT firmware integrity & Devices check firmware hashes against the chain & Constrained devices need light clients \\
+    Coordinating autonomous defenders & One agreed state of \enquote{what is happening} and \enquote{who did what} & Consensus latency vs response speed \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.1cm}
+  \begin{attackbox}{the chain is also a target}
+    A security ledger that can be eclipsed, spammed or captured by a malicious majority becomes a liability. Its own threat model must be part of the design (Week~6).
+  \end{attackbox}
+\end{frame}
+
+\begin{frame}{From Bitcoin to \projectname}{Mapping the concepts}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Bitcoin concept} & \textbf{\projectname{} counterpart} \\
+        \midrule
+        Wallet key pair & Agent identity (DID + key), \SP{06} \\
+        Transaction & Signed \emph{alert}, \emph{vote} or \emph{response action}, \SP{02} \\
+        Mempool & Pending security events, with priority lanes, \SP{13} \\
+        Miner / validator & Validator agent running BFT, \SP{01}, \SP{03} \\
+        Block & Batch of agreed security events \\
+        Merkle proof & Proof that an alert or evidence item was recorded, \SP{05} \\
+        Block reward & Reputation and stake rewards, \SP{08}, \SP{09} \\
+        Script / contract & Response playbooks, access policies, \SP{22}, \SP{27} \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.25cm]
+        \node[acagent,minimum size=1.1cm] (ag) {LLM\\agent};
+        \node[acbox,right=0.35cm of ag,text width=1.7cm,fill=acNavy!8] (w) {wallet\\(keys)};
+        \node[acbox,below=of w,text width=1.7cm,fill=acTeal!10] (cl) {chain client\\(full node)};
+        \node[acbox,above=of w,text width=1.7cm,fill=acAmber!12] (se) {sensors /\\actuators};
+        \draw[acarrow] (ag) -- (w); \draw[acarrow] (ag) |- (cl); \draw[acarrow] (ag) |- (se);
+        \node[acblockhl,below=0.55cm of cl,minimum width=2.6cm,minimum height=0.6cm] (ch) {shared ledger};
+        \draw[acflow] (cl) -- (ch);
+      \end{tikzpicture}
+      \par\scriptsize An agent \emph{is} a node: it has an identity, runs a chain client, and acts on the world.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Bitcoin end to end}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Bitcoin = UTXO ledger + Script + PoW + most-work chain + incentives.
+        \item PoW makes rewriting history \textbf{costly} and resists Sybils by binding votes to computation.
+        \item The formal guarantees are \textbf{common prefix}, \textbf{chain quality} and \textbf{chain growth}, under an honest majority.
+        \item Limits: throughput, latency, energy, privacy and governance; the \textbf{trilemma}.
+        \item Ledger properties map directly onto \textbf{security functions}, and onto the parts of \projectname{}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why is verifying PoW cheap but producing it expensive?
+          \item What happens to the target if the last 2016 blocks took only one week?
+          \item Write a script condition that needs 3 of 5 agents to approve.
+          \item Name two limitations of PoW that rule it out for \projectname.
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

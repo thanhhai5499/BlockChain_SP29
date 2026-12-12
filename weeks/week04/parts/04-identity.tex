@@ -1,0 +1,279 @@
+% ===================== Section 4: Decentralised identity (10) ===============
+\weeksection{Decentralised Identity}{Identity models, DIDs and DID documents, verifiable credentials, selective disclosure, revocation, and identity for AI agents.}
+
+\begin{frame}{Identity models}{Who vouches for whom?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{notebox}{Centralised}
+        \footnotesize Each service keeps its own accounts (username + password). Many silos and many breaches.
+      \end{notebox}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{notebox}{Federated}
+        \footnotesize An identity provider (OAuth/OIDC, SAML) vouches for you. Convenient, but the provider sees every login and can lock you out.
+      \end{notebox}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{notebox}[colframe=acTeal,colbacktitle=acTeal,colback=acTeal!6]{Self-sovereign (SSI)}
+        \footnotesize The subject controls its identifiers and keys, and holds credentials issued by others. Verifiers check them without asking the issuer.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+  \vspace{0.2cm}
+  \centering
+  \begin{tikzpicture}[node distance=0.4cm and 2.2cm]
+    \node[acnode,minimum size=1.1cm] (iss) {\scriptsize Issuer};
+    \node[acagent,minimum size=1.1cm,below left=0.9cm and 1.6cm of iss] (hol) {\scriptsize Holder};
+    \node[acnode,minimum size=1.1cm,below right=0.9cm and 1.6cm of iss] (ver) {\scriptsize Verifier};
+    \node[acblockhl,below=1.5cm of iss,minimum width=3.2cm] (vdr) {\scriptsize verifiable data registry (blockchain)};
+    \draw[acflow] (iss) -- node[aclabel,above left]{issues VC} (hol);
+    \draw[acflow] (hol) -- node[aclabel,above]{presents VP} (ver);
+    \draw[acmsg] (iss) -- node[aclabel,left,pos=0.35]{DIDs, schemas, revocation} (vdr);
+    \draw[acmsg] (ver) -- node[aclabel,right,pos=0.6]{resolve + check} (vdr);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Decentralised identifiers (DIDs)}{W3C Recommendation, 2022 \cite{w3c2022did}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \centerline{\ttfamily\tiny \textcolor{acBlue}{did}:\textcolor{acTeal}{key}:\textcolor{acPurple}{z6MkpTHR8VNsBxYAAWHut2Geadd9jSwuBV8xRoAnwWsdvktH}}
+      \centerline{\scriptsize\textcolor{acBlue}{scheme} \quad \textcolor{acTeal}{method} \quad \textcolor{acPurple}{method-specific identifier}}
+      \par\medskip
+      \begin{itemize}\footnotesize
+        \item A DID \textbf{resolves} to a \textbf{DID document}: its public keys (\emph{verification methods}), its purposes (authentication, assertion) and service endpoints.
+        \item The controller can update the document (rotate keys) according to the rules of its \textbf{DID method}.
+        \item No central registry: each method defines where documents live.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Method} & \textbf{Where the document lives} \\
+        \midrule
+        \code{did:key} & Inside the identifier (no updates) \\
+        \code{did:web} & HTTPS on a domain you control \\
+        \code{did:ethr} & An Ethereum registry contract \\
+        \code{did:ion} & Sidetree operations anchored on Bitcoin \\
+        \bottomrule
+      \end{tabularx}
+      \begin{projectbox}{SP06}
+        \footnotesize Start agents on \code{did:key} (lab), then move to a registry-backed method (\code{did:ethr}-like, on our chain) so that keys can rotate.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A DID document for an agent}{What a verifier retrieves}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+\begin{lstlisting}[style=json,basicstyle=\ttfamily\tiny]
+{
+  "@context": ["https://www.w3.org/ns/did/v1"],
+  "id": "did:ethr:agentchain:0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+  "controller": "did:web:hospital-a.example",
+  "verificationMethod": [{
+    "id": "#key-1",
+    "type": "EcdsaSecp256k1RecoveryMethod2020",
+    "controller": "did:ethr:agentchain:0x3C44...93BC",
+    "blockchainAccountId": "eip155:1337:0x3C44...93BC"
+  }],
+  "authentication": ["#key-1"],
+  "assertionMethod": ["#key-1"],
+  "service": [{
+    "id": "#a2a",
+    "type": "AgentEndpoint",
+    "serviceEndpoint": "https://agents.hospital-a.example/sentinel-7"
+  }]
+}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.39\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \code{controller}: the organisation that operates the agent. It can rotate or revoke the agent's keys.
+        \item \code{authentication}: keys the agent uses to log in or sign challenges.
+        \item \code{assertionMethod}: keys for signing claims (alerts, votes).
+        \item \code{service}: how other agents reach it (Week~5, agent-to-agent protocols).
+      \end{itemize}
+      \begin{keyidea}
+        The DID separates the \textbf{stable identifier} from the \textbf{current key}, so a compromised key can be replaced without losing the agent's history or reputation.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Verifiable credentials}{W3C data model \cite{w3c2022vc}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{definitionbox}{verifiable credential (VC)}
+        A tamper-evident set of \textbf{claims} about a \textbf{subject}, made by an \textbf{issuer}, carrying a cryptographic \textbf{proof}. Anyone can verify it with the issuer's public key, without contacting the issuer.
+      \end{definitionbox}
+      \footnotesize
+      \textbf{Core fields}: \code{issuer}, \code{issuanceDate}, \code{expirationDate}, \code{credentialSubject} (id + claims), \code{credentialStatus} (revocation), \code{proof}.\par\smallskip
+      A \textbf{verifiable presentation} (VP) wraps one or more VCs, signed by the \textbf{holder} for a specific verifier and challenge.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{credentials an agent might hold}
+        \footnotesize
+        \begin{itemize}
+          \item \emph{Membership}: \enquote{operated by Hospital A, a consortium member}.
+          \item \emph{Capability}: \enquote{may vote on network alerts up to severity 3}.
+          \item \emph{Model card}: \enquote{runs model hash $h_M$, evaluated on benchmark $B$ with F1 $\ge 0.9$}.
+          \item \emph{Attestation}: \enquote{runs in an SGX/TDX enclave with measurement $m$}.
+        \end{itemize}
+      \end{examplebox}
+      \begin{projectbox}{SP07}
+        \footnotesize Capability credentials control which agent may do what, and the contracts check them.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An agent capability credential}{As produced by the lab (shortened)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+\begin{lstlisting}[style=json,basicstyle=\ttfamily\tiny]
+{
+  "@context": ["https://www.w3.org/2018/credentials/v1"],
+  "type": ["VerifiableCredential", "AgentCapabilityCredential"],
+  "issuer": "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",
+  "issuanceDate": 1793404800,
+  "expirationDate": 1795996800,
+  "credentialSubject": {
+    "id": "did:key:z6MkpTHR8VNsBxYAAWHut2Geadd9jSwuBV8xRoAnwWsdvktH",
+    "claimsRoot": "9f2c...e41a",
+    "claimNames": ["clearance", "maxSeverityAction", "model",
+                   "modelHash", "organisation", "role"]
+  },
+  "credentialStatus": {"type": "StatusList", "statusIndex": 7},
+  "proof": {"type": "Ed25519Signature",
+            "verificationMethod": "did:key:z6Mkha...",
+            "signature": "5c1f...0b"}
+}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.39\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item The credential contains \textbf{no claim values}, only the Merkle root of \emph{salted} claim leaves.
+        \item The agent keeps the values and salts privately, and reveals only what a verifier needs.
+        \item Timestamps are Unix seconds; \code{statusIndex} points into a revocation bit list.
+      \end{itemize}
+      \begin{attackbox}{linkability}
+        \footnotesize The same \code{claimsRoot} and signature appear in every presentation, so verifiers can link them. BBS signatures and ZK fix this (next slide).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Selective disclosure and unlinkability}{Reveal the minimum}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.3cm} p{1.5cm}@{}}
+    \toprule
+    \textbf{Technique} & \textbf{How it works} & \textbf{Selective?} & \textbf{Unlinkable?} \\
+    \midrule
+    Plain signed VC & Issuer signs all claims & No & No \\
+    Salted hashes / Merkle (lab, IETF SD-JWT) & Issuer signs commitments; holder reveals chosen claims + salts & \textbf{Yes} & No \\
+    BBS signatures (IRTF CFRG) & Signature over a vector of messages; holder derives a fresh ZK proof each time & \textbf{Yes} & \textbf{Yes} \\
+    Anonymous credentials (CL, Idemix) & ZK proofs of possession and predicates & \textbf{Yes}, plus predicates & \textbf{Yes} \\
+    ZK-SNARK over a credential & Prove any predicate (\enquote{clearance $\ge 3$}) & \textbf{Yes}, plus predicates & \textbf{Yes} \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{Minimal disclosure} protects agents too: revealing a model name and version tells attackers which jailbreaks to try.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{accountability trade-off}
+        \footnotesize Full unlinkability conflicts with reputation and slashing, which need a stable identity. \projectname{} uses \textbf{linkable} identities for voting and \textbf{anonymous} membership proofs only for whistle-blowing.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Revocation and key rotation}{Credentials must be withdrawable}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Revocation mechanisms}
+      \begin{itemize}\footnotesize
+        \item \textbf{Status lists}: a compressed bit string published by the issuer; bit $i$ = revoked. Privacy-friendly: the verifier downloads the whole list, so the issuer does not learn which credential is checked.
+        \item \textbf{Cryptographic accumulators}: the holder proves non-revocation in ZK.
+        \item \textbf{Short-lived credentials}: re-issue often; no revocation needed.
+      \end{itemize}
+      \textbf{Key rotation}: update the DID document (new key, old key removed). Signatures made with the old key stay valid for their \emph{time}, if the chain records when the rotation happened.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{projectbox}{on-chain status list}
+        \footnotesize The status list lives in a contract (\SP{07}). When \SP{32} detects a compromised agent, governance revokes its credential in one transaction, and every verifier sees the change at the next block.
+      \end{projectbox}
+      \begin{keyidea}
+        A blockchain is an ideal \textbf{verifiable data registry}: tamper-evident, time-stamped and always available, and it stores only public keys and status bits, never personal data.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Identity for AI agents}{Who is this agent, who is responsible, and what may it do?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.45cm]
+        \node[acnode,minimum size=1.0cm] (org) {\tiny Org\\[-2pt]\tiny did:web};
+        \node[acagent,below left=0.7cm and 0.4cm of org,minimum size=1.0cm] (a) {\tiny agent\\[-2pt]\tiny DID};
+        \node[acagent,below right=0.7cm and 0.4cm of org,minimum size=0.8cm] (sa) {\tiny sub-\\[-2pt]\tiny agent};
+        \node[acbox,right=0.4cm of org,font=\tiny,fill=acAmber!15] (cons) {consortium\\credential};
+        \draw[acflow] (org) -- node[aclabel,left]{capability VC} (a);
+        \draw[acflow] (a) -- node[aclabel,below]{delegated VC} (sa);
+        \draw[acmsg] (cons) -- (org);
+        \node[acbox,below=0.7cm of a,font=\tiny,fill=acTeal!12,text width=2.2cm] (att) {attestation: code + model hash};
+        \draw[acarrow] (att) -- (a);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Identifier}: the agent's own DID, with keys held in a TEE or HSM.
+        \item \textbf{Responsibility}: a credential chain back to a legally accountable \textbf{organisation}.
+        \item \textbf{Capabilities}: scoped, expiring credentials (least privilege).
+        \item \textbf{Integrity}: attestation of code and model hash.
+        \item \textbf{Delegation}: sub-agents receive narrower credentials, and the chain is verifiable.
+      \end{itemize}
+      \begin{keyidea}
+        Even a \enquote{human-independent} agent network needs a \textbf{chain of accountability} that ends at people or organisations. Identity provides it.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Decentralised identity}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item SSI: issuer, holder and verifier, with a verifiable data registry in the middle.
+        \item DIDs resolve to documents holding keys and services; methods define where.
+        \item VCs are signed claims; VPs prove possession for one verifier and challenge.
+        \item Selective disclosure: salted Merkle trees or SD-JWT; unlinkability: BBS or ZK.
+        \item Revocation via status lists; rotation via DID document updates.
+        \item Agent identity = DID + organisational credential + capabilities + attestation.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why can \code{did:key} not rotate keys?
+          \item What prevents a stolen presentation from being replayed?
+          \item Why do status lists protect the holder's privacy?
+          \item Why is full unlinkability incompatible with slashing?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

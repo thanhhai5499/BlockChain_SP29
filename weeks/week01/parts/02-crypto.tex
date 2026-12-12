@@ -1,0 +1,340 @@
+% ===================== Section 2: Cryptographic primitives (10) =============
+\weeksection{Cryptographic Primitives}{Hash functions, hash pointers, Merkle trees, elliptic-curve signatures and addresses: the data layer of every blockchain.}
+
+\begin{frame}{Cryptographic hash functions}{The workhorse of every blockchain}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{definitionbox}{cryptographic hash function}
+        An efficiently computable function $H:\{0,1\}^*\rightarrow\{0,1\}^n$ (\eg $n=256$) that behaves like a \enquote{random-looking fingerprint} of its input.
+      \end{definitionbox}
+      \textbf{\small Security properties}
+      \begin{itemize}\footnotesize
+        \item \term{Pre-image resistance}: given $y$, it is infeasible to find any $x$ with $H(x)=y$.
+        \item \term{Second pre-image resistance}: given $x$, it is infeasible to find $x'\neq x$ with $H(x')=H(x)$.
+        \item \term{Collision resistance}: it is infeasible to find \emph{any} pair $x\neq x'$ with $H(x)=H(x')$.
+        \item \term{Puzzle-friendliness}: with part of the input random, no strategy beats brute force (this is what PoW needs).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{avalanche effect}
+        \scriptsize\ttfamily
+        SHA256("agent")\\= d4f0bc5a29de06b5\ldots{}9bd1824\\[2pt]
+        SHA256("Agent")\\= 11b39c93777e8f1f\ldots{}dbfb19f
+        \par\normalfont\footnotesize
+        One changed input bit flips 130 of the 256 output bits ($\approx$ half).
+      \end{examplebox}
+      \begin{keyidea}
+        A hash is a \textbf{commitment}: publishing $H(x)$ binds you to $x$ without revealing it (if $x$ has enough entropy), and later anyone can check $x$ against it.
+      \end{keyidea}
+      \begin{projectbox}{evidence}
+        Agents store \emph{hashes} of packet captures and logs on-chain; the raw data stays off-chain (\SP{05}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Birthday bound and hash function choices}{How many bits are \enquote{enough}?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.45\textwidth}
+      \small
+      \textbf{Birthday paradox.} Among 23 people, the chance that two share a birthday is above 50\%.\par\smallskip
+      For an $n$-bit hash, a collision is expected after about
+      \[ \sqrt{2^n} = 2^{n/2}\ \text{evaluations.} \]
+      So SHA-256 offers $\approx$\textbf{128-bit} collision security and 256-bit pre-image security.
+      \begin{attackbox}{broken hashes}
+        \footnotesize MD5 (practical collisions since 2004) and SHA-1 (public collision \enquote{SHAttered}, 2017) must not be used for integrity.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabular}{@{}llll@{}}
+        \toprule
+        \textbf{Function} & \textbf{Output} & \textbf{Status} & \textbf{Used by} \\
+        \midrule
+        MD5 & 128 & \xmark\ broken & legacy only \\
+        SHA-1 & 160 & \xmark\ broken & old Git, TLS \\
+        SHA-256 & 256 & \cmark & Bitcoin (double), Fabric \\
+        Keccak-256 & 256 & \cmark & Ethereum \\
+        RIPEMD-160 & 160 & \cmark (short) & Bitcoin addresses \\
+        BLAKE2/3 & 256 & \cmark\ fast & Zcash, IPFS \\
+        Poseidon & field & \cmark\ ZK-friendly & zk-rollups (W4) \\
+        \bottomrule
+      \end{tabular}
+      \par\medskip
+      \begin{notebox}{Note: Keccak vs SHA-3}
+        Ethereum's \code{keccak256} is the \emph{original} Keccak submission. Its padding differs from the final NIST SHA3-256, so the two give different outputs for the same input.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Hash pointers and hash chains}{Making history tamper-evident}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.4\textwidth}
+      \begin{definitionbox}{hash pointer}
+        A pointer to where data is stored \textbf{plus} the hash of that data. With it you can retrieve the data \emph{and} verify that it has not changed.
+      \end{definitionbox}
+      \small
+      A \term{hash chain} is a linked list built with hash pointers: each record stores the hash of the previous one.
+      \begin{itemize}\footnotesize
+        \item To verify everything you only need the \textbf{latest} hash (the \enquote{head}).
+        \item Haber and Stornetta used exactly this to time-stamp documents in 1991 \cite{haber1991timestamp}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.57\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.55cm]
+        \node[acblock,minimum width=2.1cm] (b1) {\textbf{rec 1}\\\code{prev: 000..0}\\data$_1$};
+        \node[acblock,minimum width=2.1cm,right=of b1] (b2) {\textbf{rec 2}\\\code{prev: H(rec1)}\\data$_2$};
+        \node[acblock,minimum width=2.1cm,right=of b2] (b3) {\textbf{rec 3}\\\code{prev: H(rec2)}\\data$_3$};
+        \draw[acflow] (b2.west) -- (b1.east);
+        \draw[acflow] (b3.west) -- (b2.east);
+        \node[acpill=acTeal,above=0.25cm of b3] (head) {head = H(rec 3)};
+        \node[acblockbad,minimum width=2.1cm,below=0.9cm of b1] (x1) {\textbf{rec 1'}\\\code{prev: 000..0}\\\hl{data$_1'$}};
+        \node[acblockbad,minimum width=2.1cm,right=of x1] (x2) {\textbf{rec 2}\\\code{prev: H(rec1)}\\data$_2$};
+        \draw[acbadmsg] (x2.west) -- node[aclabel,above]{\xmark} (x1.east);
+        \node[aclabel,text width=2.8cm,right=0.3cm of x2] {\textcolor{acRed}{Stored pointer no longer matches $H(\text{rec}_1')$, so the tampering is detected.}};
+      \end{tikzpicture}
+      \begin{keyidea}
+        Changing any old record changes its hash, which breaks the pointer in the next record, and so on up to the head. To hide the change, an attacker must rewrite \textbf{every later record} and convince everyone of a \textbf{new head}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Merkle trees}{Committing to many items with one hash \cite{merkle1988signature}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[level distance=1.0cm,
+          every node/.style={acbox,font=\tiny,minimum width=1.25cm},
+          level 1/.style={sibling distance=3.0cm},
+          level 2/.style={sibling distance=1.5cm}]
+        \node[fill=acTeal!20,draw=acTeal] (root) {\textbf{root}\\$H(H_{12}\Vert H_{34})$}
+          child {node (h12) {$H_{12}=H(H_1\Vert H_2)$}
+            child {node (h1) {$H_1=H(\text{tx}_1)$}}
+            child {node (h2) {$H_2=H(\text{tx}_2)$}}}
+          child {node (h34) {$H_{34}=H(H_3\Vert H_4)$}
+            child {node (h3) {$H_3=H(\text{tx}_3)$}}
+            child {node (h4) {$H_4=H(\text{tx}_4)$}}};
+        \foreach \i in {1,...,4}{\node[draw=none,fill=none,below=0.15cm of h\i,font=\tiny\bfseries] {tx$_\i$};}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      \begin{itemize}
+        \item Leaves are hashes of data items (transactions, alerts, log lines).
+        \item Each internal node hashes the concatenation of its children.
+        \item The \term{Merkle root} commits to \emph{all} items and their order.
+        \item An odd level duplicates its last node (Bitcoin rule; see the lab).
+      \end{itemize}
+      \begin{keyidea}
+        A block header stores only the 32-byte Merkle root, yet it commits to thousands of transactions.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Merkle proofs of inclusion}{Prove one item is in the set with $O(\log n)$ hashes}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[level distance=0.95cm,
+          every node/.style={acbox,font=\tiny,minimum width=1.0cm},
+          level 1/.style={sibling distance=2.7cm},
+          level 2/.style={sibling distance=1.35cm}]
+        \node[fill=acTeal!25,draw=acTeal] {root}
+          child {node[fill=acLight] {$H_{12}$}
+            child {node {$H_1$}}
+            child {node {$H_2$}}}
+          child {node[fill=acAmber!30,draw=acAmber] {$H_{34}$}
+            child {node[fill=acAmber!30,draw=acAmber] {$H_3$}}
+            child {node[fill=acGreen!25,draw=acGreen] {$H_4$}}};
+      \end{tikzpicture}
+      \par\scriptsize
+      \textcolor{acGreen}{\textbf{green}}: the item being proven (tx$_4$)\quad
+      \textcolor{acAmber}{\textbf{amber}}: recomputed by the verifier\quad
+      \textbf{grey}: given in the proof
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \small
+      To prove tx$_4$ is included, send the \textbf{siblings} along its path: $[\,H_3\ (\text{left}),\ H_{12}\ (\text{left})\,]$.\par\smallskip
+      The verifier computes
+      \[ H_{34}=H(H_3\Vert H_4),\quad r=H(H_{12}\Vert H_{34}) \]
+      and accepts if $r$ equals the trusted root.
+      \begin{itemize}\footnotesize
+        \item Proof size: $\lceil\log_2 n\rceil$ hashes. For $n=4096$ transactions that is 12 hashes $\approx$ 384 bytes.
+        \item This makes \textbf{light clients} possible (Section~4).
+      \end{itemize}
+      \begin{projectbox}{selective disclosure}
+        An agent can prove that \enquote{alert \#17 is in yesterday's batch} without revealing the other alerts (\SP{05}, \SP{28}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Public-key cryptography and digital signatures}{Authenticity without shared secrets}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Each participant generates a key pair $(sk, pk)$:
+      \begin{itemize}\footnotesize
+        \item $\mathsf{Sign}(sk, m)\rightarrow\sigma$
+        \item $\mathsf{Verify}(pk, m, \sigma)\rightarrow \{\text{true}, \text{false}\}$
+      \end{itemize}
+      \textbf{Security (EUF-CMA):} even after seeing signatures on messages of its choice, an adversary cannot produce a valid signature on a \emph{new} message.
+      \begin{definitionbox}{what signatures give a ledger}
+        \textbf{Authenticity} (who sent it), \textbf{integrity} (it was not modified) and \textbf{non-repudiation} (the signer cannot deny it later). Every transaction is signed.
+      \end{definitionbox}
+      \begin{attackbox}{key compromise}
+        \footnotesize Whoever holds $sk$ \emph{is} the account. Lost key = lost assets; stolen key = impersonation. Key management is the weakest link.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.5cm]
+        \node[acagent] (a) {Agent\\A};
+        \node[acbox,right=0.8cm of a,text width=2.1cm] (m) {alert $m$\\$\sigma=\mathsf{Sign}(sk_A,m)$};
+        \node[acagent,right=0.8cm of m] (b) {Agent\\B};
+        \draw[acflow] (a) -- (m); \draw[acflow] (m) -- (b);
+        \node[acpill=acNavy,below=0.35cm of a] (sk) {$sk_A$ (secret)};
+        \node[acpill=acTeal,below=0.35cm of b] (pk) {$pk_A$ (public)};
+        \node[acbox,below=0.9cm of m,text width=3.2cm,fill=acGreen!10,draw=acGreen] (v) {$\mathsf{Verify}(pk_A,m,\sigma)=\text{true}$\\$\Rightarrow$ A really sent $m$, unchanged};
+        \draw[acarrow] (pk) |- (v);
+      \end{tikzpicture}
+      \begin{projectbox}{agents sign everything}
+        Every alert, vote and action of an agent is a signed message. Accountability comes from the signature, not from trusting the network (\SP{02}, \SP{12}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Elliptic-curve cryptography}{Short keys, strong security}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=5.4cm,height=5.2cm,axis lines=middle,xmin=-2.6,xmax=3,ymin=-5,ymax=5,
+            ticks=none,axis line style={acGray!60}]
+          \addplot[acTeal,thick,domain=-4.4:4.4,samples=200,variable=\t]
+            ({sign(\t^2-7)*abs(\t^2-7)^(1/3)},{\t});
+          \addplot[acAmber,thick,domain=-2.3:2.6] {1.904+0.3696*(x+1.5)};
+          \addplot[only marks,mark=*,mark size=1.6pt,acNavy] coordinates {(-1.5,1.904) (1,2.828)};
+          \addplot[only marks,mark=*,mark size=1.6pt,acAmber] coordinates {(0.637,2.694)};
+          \addplot[only marks,mark=*,mark size=1.8pt,acRed] coordinates {(0.637,-2.694)};
+          \addplot[densely dashed,acRed] coordinates {(0.637,2.694) (0.637,-2.694)};
+          \node[font=\tiny,anchor=south east] at (axis cs:-1.5,1.95) {$P$};
+          \node[font=\tiny,anchor=south] at (axis cs:1.05,2.9) {$Q$};
+          \node[font=\tiny,anchor=west,text=acRed] at (axis cs:0.7,-2.7) {$R=P+Q$};
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize $y^2=x^3+7$ drawn over the reals; Bitcoin and Ethereum use it over a prime field $\mathbb{F}_p$ (\code{secp256k1}).
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \small
+      \begin{itemize}
+        \item Points on the curve form a \textbf{group}. To add $P$ and $Q$: draw the line through them, take the third intersection, then reflect it.
+        \item \textbf{Scalar multiplication} $Q = k\cdot G$ (adding $G$ to itself $k$ times) is fast with double-and-add.
+        \item \term{ECDLP}: given $G$ and $Q$, finding $k$ is infeasible for 256-bit curves.
+        \item Private key: random $k$. Public key: $k\cdot G$.
+      \end{itemize}
+      \begin{tabular}{@{}lll@{}}
+        \toprule
+        \footnotesize\textbf{Security} & \footnotesize\textbf{RSA key} & \footnotesize\textbf{ECC key}\\
+        \midrule
+        \footnotesize 128-bit & \footnotesize 3072 bits & \footnotesize 256 bits\\
+        \bottomrule
+      \end{tabular}
+      \begin{attackbox}{quantum}
+        \footnotesize Shor's algorithm breaks both RSA and ECC. Post-quantum signatures (\eg ML-DSA, SLH-DSA) are an open migration issue for long-lived ledgers.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{ECDSA, EdDSA, Schnorr and BLS}{Signature schemes you will meet in practice}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X X X@{}}
+    \toprule
+    \textbf{Scheme} & \textbf{Idea} & \textbf{Pros / cons} & \textbf{Used by} \\
+    \midrule
+    ECDSA \cite{johnson2001ecdsa} & Signature $(r,s)$ from a per-signature random nonce $k$ & Ubiquitous; \hl{reusing $k$ leaks $sk$} (the PS3 and Android-wallet incidents) & Bitcoin (legacy), Ethereum accounts \\
+    EdDSA / Ed25519 \cite{bernstein2012ed25519} & Deterministic nonce derived from $sk$ and $m$ & Fast; no nonce-reuse bug; constant-time & Cosmos/Tendermint validators, Solana, SSH \\
+    Schnorr \cite{schnorr1991signature} & Linear signature $s = k + e\cdot sk$ & Provable security; keys and signatures \textbf{aggregate} (MuSig) & Bitcoin Taproot (2021) \\
+    BLS & Pairing-based; $\sigma = sk\cdot H(m)$ & \textbf{Aggregate} thousands of signatures into one; slower verification & Ethereum PoS validators \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{Aggregation} matters for consensus: a block certificate signed by 100 validators can be \emph{one} BLS signature instead of 100 ECDSA signatures.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{validator votes}
+        Agent votes on alerts can be aggregated into a single quorum certificate. Comparing ECDSA lists with BLS aggregation is a measurable experiment for \SP{03} and \SP{39}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{From keys to addresses}{Pseudonymous identities on the ledger}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm,every node/.style={font=\scriptsize}]
+        \node[acbox,fill=acNavy!10] (sk) {private key $k$ (256-bit random)};
+        \node[acbox,below=of sk] (pk) {public key $K = k\cdot G$ (64 bytes)};
+        \node[acbox,below left=0.45cm and -1.2cm of pk,text width=2.6cm,fill=acAmber!12] (btc) {\textbf{Bitcoin (P2PKH)}\\RIPEMD160(SHA256($K$))\\+ version + checksum\\$\rightarrow$ Base58Check \code{1A1zP...}};
+        \node[acbox,below right=0.45cm and -1.2cm of pk,text width=2.6cm,fill=acBlue!10] (eth) {\textbf{Ethereum}\\last 20 bytes of\\Keccak256($K$)\\$\rightarrow$ \code{0x52908400...}};
+        \draw[acarrow] (sk) -- node[aclabel,right]{EC mult. (one-way)} (pk);
+        \draw[acarrow] (pk) -- (btc); \draw[acarrow] (pk) -- (eth);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      \begin{itemize}
+        \item An address is a \textbf{hash of a public key}. It is short, has a checksum, and hides $K$ until the first spend.
+        \item Anyone can create as many addresses as they like, offline and for free. This is \term{pseudonymity}, not anonymity.
+        \item Wallets derive many keys from a single seed (HD wallets, BIP-32/39).
+      \end{itemize}
+      \begin{attackbox}{Sybil identities}
+        \footnotesize Free identities mean one attacker can pose as many nodes. Consensus must be weighted by a \emph{scarce} resource (hash power, stake, or admission credentials) rather than by headcount (Week~2).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Cryptographic primitives}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \renewcommand{\arraystretch}{1.2}
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Primitive} & \textbf{Role in a blockchain} \\
+        \midrule
+        Hash function & Fingerprints, commitments, PoW puzzles \\
+        Hash pointer / chain & Tamper-evident linking of blocks \\
+        Merkle tree & Commit to many transactions; short inclusion proofs \\
+        Digital signature & Authorise transactions; accountability of nodes \\
+        ECC & Short keys; key $\rightarrow$ address derivation \\
+        Aggregation (Schnorr/BLS) & Compact quorum certificates \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why is collision resistance of SHA-256 only 128 bits?
+          \item How many hashes does a Merkle proof contain for 1\,000\,000 leaves?
+          \item What goes wrong if an ECDSA signer reuses the nonce $k$?
+          \item Why is an address \emph{not} an identity in the legal sense?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

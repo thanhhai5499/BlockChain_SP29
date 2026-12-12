@@ -1,0 +1,262 @@
+% ===================== Section 2: Zero-knowledge proofs (10) ================
+\weeksection{Zero-Knowledge Proofs}{From the cave story to Schnorr identification, Fiat-Shamir, circuits, zk-SNARKs and zk-STARKs, and what ZK can do for security agents.}
+
+\begin{frame}{Zero-knowledge: the idea}{Goldwasser, Micali and Rackoff, 1985/1989 \cite{goldwasser1989knowledge}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \draw[acNavy,line width=1.2pt] (0,0) arc[start angle=180,end angle=0,radius=1.6];
+        \draw[acNavy,line width=1.2pt] (0.6,0) arc[start angle=180,end angle=0,radius=1.0];
+        \fill[acRed] (1.45,1.05) rectangle (1.75,1.6);
+        \node[font=\tiny,text=acRed] at (1.6,1.85) {magic door};
+        \node[font=\tiny] at (0.3,-0.25) {A}; \node[font=\tiny] at (2.9,-0.25) {B};
+        \node[acagent,minimum size=0.5cm] at (0.3,0.5) {\tiny P};
+        \node[acnode,minimum size=0.5cm] at (1.6,-0.6) {\tiny V};
+        \node[aclabel,text width=4cm] at (1.6,-1.3) {V shouts \enquote{come out of A} or \enquote{of B} at random. Only someone who knows the password always succeeds.};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \begin{definitionbox}{zero-knowledge proof}
+        A protocol by which a \textbf{prover} convinces a \textbf{verifier} that a statement is true (\eg \enquote{I know $x$ such that $y = g^x$}) without revealing anything \emph{beyond} its truth.
+      \end{definitionbox}
+      \footnotesize
+      \begin{itemize}
+        \item \term{Completeness}: an honest prover with a true statement convinces the verifier.
+        \item \term{Soundness}: a cheating prover succeeds only with negligible probability (in the cave: $2^{-k}$ after $k$ rounds).
+        \item \term{Zero-knowledge}: the verifier could have \emph{simulated} the transcript itself, so it learns nothing.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Schnorr identification}{Proving knowledge of a discrete logarithm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[x=1cm,y=0.75cm]
+        \node[font=\scriptsize\bfseries] at (0,0.6) {Prover (knows $x$)};
+        \node[font=\scriptsize\bfseries] at (5,0.6) {Verifier (knows $y=g^x$)};
+        \draw[acGray!50] (0,0.3) -- (0,-3.8); \draw[acGray!50] (5,0.3) -- (5,-3.8);
+        \node[font=\scriptsize,anchor=east] at (-0.1,-0.4) {pick random $r$};
+        \draw[acflow] (0,-0.7) -- node[above,font=\scriptsize]{$t = g^r$ (commitment)} (5,-0.7);
+        \node[font=\scriptsize,anchor=south east] at (4.9,-1.45) {pick random $c$};
+        \draw[acflow,draw=acBlue] (5,-1.8) -- node[above,font=\scriptsize]{$c$ (challenge)} (0,-1.8);
+        \draw[acflow] (0,-2.9) -- node[above,font=\scriptsize]{$s = r + c\cdot x \bmod q$ (response)} (5,-2.9);
+        \node[font=\scriptsize,anchor=north east,text=acGreen] at (4.9,-3.1) {accept iff $g^s = t\cdot y^c$};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \textbf{Why it works}
+      \begin{itemize}
+        \item \textbf{Completeness}: $g^s = g^{r+cx} = g^r (g^x)^c = t\,y^c$.
+        \item \textbf{Soundness}: with two accepted transcripts $(t, c, s)$ and $(t, c', s')$ for the same $t$, anyone can compute $x = (s - s')/(c - c')$. A prover who can answer two challenges must \emph{know} $x$.
+        \item \textbf{Zero-knowledge} (honest verifier): pick $s$, $c$ at random and set $t = g^s y^{-c}$. This produces transcripts with exactly the same distribution, without knowing $x$.
+      \end{itemize}
+      \begin{attackbox}{reuse $r$}
+        \footnotesize Reusing $r$ with two challenges leaks $x$. This is the same bug as ECDSA nonce reuse (Week~1).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Fiat-Shamir: from interactive to non-interactive}{One hash replaces the verifier}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Replace the verifier's random challenge with a hash of the transcript so far:
+      \[ c = H(g, y, t, m) \]
+      \begin{itemize}\footnotesize
+        \item The prover can now produce the whole proof $(t, s)$ alone. Anyone can verify it later, which is exactly what a blockchain needs.
+        \item Including a message $m$ in the hash turns the proof into a \textbf{Schnorr signature} \cite{schnorr1991signature}.
+        \item Security is proven in the \emph{random oracle model}.
+      \end{itemize}
+      \begin{keyidea}
+        Digital signatures are non-interactive zero-knowledge proofs of knowledge of a private key.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{attackbox}{weak Fiat-Shamir}
+        \footnotesize If $H$ omits part of the statement (\eg the public key $y$ or public inputs), proofs can be forged. Real ZK systems have suffered this bug. Hash \emph{everything} the verifier sees.
+      \end{attackbox}
+      \begin{projectbox}{agent proofs}
+        \footnotesize Every on-chain proof an agent submits, whether a signature, a credential presentation or a SNARK, is a non-interactive proof that \emph{anyone} can check later. That makes audits possible (\SP{34}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{General-purpose ZK: statements as circuits}{Prove \emph{any} computation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      To prove \enquote{I know a secret $w$ such that $C(x, w) = 1$} for a public input $x$:
+      \begin{enumerate}\footnotesize
+        \item Write $C$ as an \textbf{arithmetic circuit} over a finite field (additions and multiplications).
+        \item Compile it to constraints, \eg R1CS: $\langle a_i,z\rangle\cdot\langle b_i,z\rangle = \langle c_i,z\rangle$.
+        \item The prover computes a \textbf{witness} $z$ (all wire values) and produces a proof.
+        \item The verifier checks the proof against $x$ only.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \node[acbox,fill=acLight] (w) {secret $w$};
+        \node[acbox,fill=acLight,right=0.8cm of w] (x) {public $x$};
+        \node[draw=acNavy,fill=acNavy!8,minimum width=3.2cm,minimum height=0.8cm,font=\scriptsize,below=0.5cm of $(w)!0.5!(x)$] (c) {circuit $C$: $+$, $\times$ gates};
+        \node[acbox,fill=acGreen!15,below=of c] (o) {output $= 1$?};
+        \draw[acarrow] (w) -- (c); \draw[acarrow] (x) -- (c); \draw[acarrow] (c) -- (o);
+      \end{tikzpicture}
+      \begin{examplebox}{statements useful for agents}
+        \footnotesize
+        \begin{itemize}
+          \item \enquote{One of my log lines matches this IoC hash.}
+          \item \enquote{My model with hash $h_M$ output \emph{malicious} on input $h_X$.}
+          \item \enquote{I hold a valid credential issued by a consortium member.}
+        \end{itemize}
+      \end{examplebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{zk-SNARKs}{Succinct Non-interactive ARguments of Knowledge}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Succinct}: the proof is tiny (Groth16: 3 group elements, a few hundred bytes) and verification is fast (milliseconds, a few pairings), whatever the circuit size \cite{groth2016size}.
+        \item \textbf{Non-interactive}: a single message.
+        \item \textbf{Argument of knowledge}: sound against computationally bounded provers, and the prover must \emph{know} a witness.
+        \item First large deployment: Zcash's shielded transactions \cite{bensasson2014zerocash}.
+      \end{itemize}
+      \begin{attackbox}{trusted setup}
+        \footnotesize Groth16 needs a per-circuit setup whose secret randomness (\enquote{toxic waste}) must be destroyed. Whoever keeps it can forge proofs. Mitigation: multi-party \enquote{ceremonies} (secure if one participant is honest) or universal setups (PLONK).
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.45cm]
+        \node[acbox,fill=acAmber!15] (s) {setup $\to$ (pk, vk)};
+        \node[acbox,fill=acLight,below=of s] (p) {prove(pk, $x$, $w$) $\to \pi$};
+        \node[acblockhl,below=of p,minimum width=3cm] (v) {on-chain: verify(vk, $x$, $\pi$)};
+        \draw[acarrow] (s) -- (p); \draw[acflow] (p) -- (v);
+      \end{tikzpicture}
+      \par\scriptsize Verifier contracts in Solidity can be generated automatically (\code{snarkjs}), so a contract can accept a proof as input.
+      \begin{keyidea}
+        Proving is \textbf{expensive} (seconds to minutes, much memory); verifying is \textbf{cheap}. This asymmetry suits blockchains.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{zk-STARKs and the proof-system landscape}{Trade-offs}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X X X@{}}
+    \toprule
+    & \textbf{Groth16} & \textbf{PLONK-family} & \textbf{STARKs} \cite{bensasson2018stark} & \textbf{Bulletproofs} \\
+    \midrule
+    Setup & Trusted, per circuit & Universal, updatable & \textbf{Transparent} & Transparent \\
+    Proof size & Smallest (100s of bytes) & Small (about 1 KB) & Large (10s--100s of KB) & Logarithmic (about 1 KB) \\
+    Verification & Fastest & Fast & Fast (hashes) & Slow (linear) \\
+    Assumptions & Pairings & Pairings & \textbf{Hashes only (post-quantum)} & Discrete log \\
+    Typical use & Zcash, private apps & zk-rollups, zkEVMs & StarkNet, large computations & Range proofs (Monero) \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Choose by \textbf{who verifies} (an on-chain contract wants small proofs), \textbf{trust} (setup) and \textbf{lifetime} (post-quantum).
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP28}
+        \footnotesize ZK evidence sharing starts with Groth16 in Circom (good tooling) and reports proof time, proof size and verification gas.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Writing a circuit: Circom}{Prove you know the secret behind a public hash}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+\begin{lstlisting}[style=sol,basicstyle=\ttfamily\scriptsize,morekeywords={template,signal,input,output,component,include,main}]
+pragma circom 2.1.6;
+include "circomlib/circuits/poseidon.circom";
+
+// Public: an IoC commitment published on-chain.
+// Private: the indicator value + salt the agent saw.
+template IoCMatch() {
+    signal input indicator;    // private
+    signal input salt;         // private
+    signal input commitment;   // public
+    component h = Poseidon(2);
+    h.inputs[0] <== indicator;
+    h.inputs[1] <== salt;
+    commitment === h.out;      // constraint
+}
+component main {public [commitment]} = IoCMatch();
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \textbf{Workflow (circom + snarkjs)}
+      \begin{enumerate}
+        \item \code{circom ioc.circom --r1cs --wasm}
+        \item Setup (Groth16 + powers-of-tau) $\to$ \code{zkey}, verification key.
+        \item Compute the witness from the private inputs; \code{snarkjs groth16 prove}.
+        \item Export \code{Verifier.sol}; a contract calls \code{verifyProof(...)}.
+      \end{enumerate}
+      \begin{keyidea}
+        \textbf{Poseidon} is a \enquote{ZK-friendly} hash: few constraints in a circuit. SHA-256 costs tens of thousands of constraints per block; Poseidon costs a few hundred.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Zero-knowledge for security agents}{What becomes possible}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Use case} & \textbf{Statement proven} & \textbf{What stays private} \\
+    \midrule
+    Private IoC matching (\SP{28}) & \enquote{My logs contain an entry matching IoC commitment $c$} & All other logs; which host matched \\
+    Anonymous membership & \enquote{I am one of the registered agents} (Merkle-membership proof, Semaphore-style) & Which agent is reporting (whistle-blower alerts) \\
+    Verifiable inference (zkML \cite{kang2022zkml}, \SP{15}) & \enquote{Model $h_M$ on input $h_X$ produced output $y$} & Model weights, input data \\
+    Compliance & \enquote{This data set contains no records of EU residents} & The data set \\
+    Credential predicates & \enquote{My clearance level is at least 3} & The exact level and other attributes \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{attackbox}{limits}
+    \footnotesize ZK proves that a computation was done \emph{correctly}, not that its \emph{inputs are true}. An agent can prove its model said \enquote{malicious} about a forged packet capture. Input provenance still needs signatures, attestation and cross-checking.
+  \end{attackbox}
+\end{frame}
+
+\begin{frame}{Section recap}{Zero-knowledge proofs}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item ZK = completeness + soundness + zero-knowledge (simulation).
+        \item Schnorr: commit, challenge, response; reusing randomness leaks the secret.
+        \item Fiat-Shamir makes proofs non-interactive and gives Schnorr signatures.
+        \item Any computation can become a circuit; prove knowledge of a witness.
+        \item SNARKs: tiny proofs, trusted or universal setup. STARKs: transparent, post-quantum, larger.
+        \item For agents: private IoC matching, anonymous membership, zkML, predicates.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Show how two Schnorr transcripts with the same $t$ reveal $x$.
+          \item Why must the Fiat-Shamir hash include the public key?
+          \item Why does an on-chain verifier prefer Groth16 to STARKs?
+          \item What can a ZK proof \emph{not} guarantee about an agent's evidence?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

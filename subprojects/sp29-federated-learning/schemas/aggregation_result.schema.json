@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentchain.example/sp29/aggregation_result.schema.json",
+  "title": "AggregationResult",
+  "description": "SP29 (frozen at M1). Outcome of one round. result_hash passed to FLCoordinator.finalizeRound = keccak256 of this document serialised as canonical JSON (sorted keys, separators ',' and ':', UTF-8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "round", "method", "f", "base_model_hash", "new_model_hash", "accepted", "rejected", "n_params", "bytes_uploaded"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "round": {"$ref": "_defs.schema.json#/$defs/round"},
+    "method": {"$ref": "_defs.schema.json#/$defs/method"},
+    "f": {"type": "integer", "minimum": 0},
+    "base_model_hash": {"$ref": "_defs.schema.json#/$defs/hash32"},
+    "new_model_hash": {"$ref": "_defs.schema.json#/$defs/hash32"},
+    "accepted": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entry"}},
+    "rejected": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+    "n_params": {"type": "integer", "minimum": 2},
+    "bytes_uploaded": {"type": "integer", "minimum": 0, "description": "Off-chain bytes sent by workers this round (communication cost)"},
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "f1": {"type": "number", "minimum": 0, "maximum": 1},
+        "fpr": {"type": "number", "minimum": 0, "maximum": 1},
+        "eval_set": {"type": "string"}
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["worker_did", "delta_hash"],
+      "properties": {"worker_did": {"$ref": "_defs.schema.json#/$defs/did"}, "delta_hash": {"$ref": "_defs.schema.json#/$defs/hash32"}}
+    }
+  }
+}

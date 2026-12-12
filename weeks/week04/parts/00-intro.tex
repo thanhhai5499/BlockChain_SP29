@@ -1,0 +1,91 @@
+% ===================== Week 4 -- opening frames (6) =========================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\studyguide{9--11 hours (slides 4 h, readings 3 h, lab 3 h)}
+  {Weeks 1--3; modular arithmetic and groups (as in Week 1); Python}
+  {3 hours --- issue and verify agent credentials with DIDs and selective disclosure (\code{labs/week04})}
+
+\begin{frame}{Learning objectives}{What you should be able to do after this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{enumerate}
+        \item \textbf{Analyse} privacy risks of transparent ledgers and decide which data may go on-chain, including under GDPR.
+        \item \textbf{Explain} zero-knowledge proofs, from Schnorr identification to zk-SNARKs and zk-STARKs, and write a toy circuit.
+        \item \textbf{Compare} privacy-enhancing technologies: MPC, homomorphic encryption, differential privacy, TEEs and federated learning.
+        \item \textbf{Design} decentralised identities (DIDs) and verifiable credentials for AI agents, including revocation.
+        \item \textbf{Evaluate} scalability approaches: channels, optimistic and ZK rollups, data availability, sharding.
+        \item \textbf{Implement} selective disclosure of agent credentials.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{keyidea}
+        A blockchain makes everything \textbf{verifiable}. This week is about making things verifiable \textbf{without making them visible}, and doing so at scale.
+      \end{keyidea}
+      \begin{notebox}{Assessment hook}
+        The lab is the base of \SP{06} (DIDs) and \SP{07} (capability credentials). The privacy sections feed \SP{27}--\SP{30}.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Where we are in the course}{Week 4 of 6}
+  \centering
+  \vspace{0.4cm}
+  \coursemap{4}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{So far:} a transparent ledger (W1), BFT agreement (W2) and public contract logic (W3).
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{This week:} the three things a security consortium still lacks: \emph{confidentiality}, \emph{trustworthy identities} and \emph{scale}. This completes the blockchain half of the course.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Roadmap of this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \tableofcontents[hideallsubsections]
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{plainbox}
+        \textbf{Reading order}\par
+        Section 2 (zero-knowledge) is the most mathematical; work through the Schnorr example with pen and paper. Sections 4 and 5 are independent and can be read in either order.
+      \end{plainbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Motivation: share the evidence, not the data}{A hospital agent's dilemma}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      The hospital's sentinel agent detects ransomware beaconing from a radiology workstation. It should:
+      \begin{itemize}
+        \item \textbf{warn} the other organisations quickly, with evidence they can verify;
+        \item \textbf{not} reveal patient names, internal IP plans or the vulnerable software inventory;
+        \item \textbf{prove} it is a legitimate, authorised hospital agent, without exposing every detail of its configuration;
+        \item do all of this on a chain where 40 agents send thousands of events per hour.
+      \end{itemize}
+      \begin{keyidea}
+        Transparency, privacy, identity and scale pull in different directions. This week gives you the tools to satisfy all four.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acagent,minimum size=1.1cm] (h) {Hospital\\[-2pt]\tiny agent};
+        \node[acdb,right=1.2cm of h] (d) {patient\\data};
+        \node[acblockhl,below=0.9cm of h,minimum width=3.6cm,text width=3.4cm] (c) {\scriptsize on-chain: \textbf{proof} of IoC match + hash of evidence + agent credential};
+        \draw[acflow] (h) -- (c);
+        \draw[acbadmsg] (d) -- node[aclabel,right]{\xmark\ never} (c);
+        \draw[acarrow] (d) -- (h);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}

@@ -1,0 +1,286 @@
+% ===================== Section 2: Classical consensus (11) ==================
+\weeksection{Classical Consensus: Raft and PBFT}{The Byzantine Generals problem, crash-tolerant consensus with Raft, and Practical Byzantine Fault Tolerance step by step.}
+
+\begin{frame}{The Byzantine Generals problem}{Lamport, Shostak and Pease, 1982 \cite{lamport1982byzantine}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[acnode,minimum size=1cm] (c) at (0,1.6) {Comm.};
+        \node[acgoodnode,minimum size=1cm] (l1) at (-1.6,0) {Lt.~1};
+        \node[acbad,minimum size=1cm] (l2) at (1.6,0) {Lt.~2};
+        \draw[acflow] (c) -- node[aclabel,left]{attack} (l1);
+        \draw[acflow] (c) -- node[aclabel,right]{attack} (l2);
+        \draw[acbadmsg] (l2) -- node[aclabel,below]{\enquote{he said retreat}} (l1);
+      \end{tikzpicture}
+      \par\scriptsize Lieutenant 1 cannot tell whether the commander or lieutenant 2 is the traitor. With 3 generals and 1 traitor, agreement is impossible using oral messages.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      Generals surround a city and communicate only by messenger. Traitors may send \textbf{different} orders to different generals. The loyal generals must:
+      \begin{enumerate}\footnotesize
+        \item all follow the \textbf{same plan} (agreement);
+        \item follow the commander's order if the commander is loyal (validity).
+      \end{enumerate}
+      \textbf{Results}
+      \begin{itemize}\footnotesize
+        \item With \emph{oral} (unsigned) messages, a solution exists iff $n\ge3f+1$.
+        \item With \emph{signed} messages, broadcast is possible for any number of traitors in a synchronous system; consensus still needs an honest majority.
+      \end{itemize}
+      \begin{keyidea}
+        This paper gave \enquote{Byzantine} faults their name.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Crash-fault consensus: Paxos and Raft}{The workhorses of data centres}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[acagent,minimum size=1.1cm] (L) at (0,0) {Leader\\[-2pt]\tiny term 5};
+        \foreach \a/\n in {150/F1,210/F2,30/F3,330/F4}{\node[acnode,minimum size=0.8cm] (\n) at (\a:2.0) {\tiny follower};
+          \draw[acflow] (L) -- (\n);}
+        \node[acbox,font=\tiny,fill=acLight] at (0,-1.55) {AppendEntries(term, index, entries, commitIdx)};
+      \end{tikzpicture}
+      \par\scriptsize An entry is \textbf{committed} once a majority ($f+1$ of $2f+1$) has stored it.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \textbf{Paxos} \cite{lamport1998paxos} is correct but famously hard to understand. \textbf{Raft} \cite{ongaro2014raft} was designed to be easier:
+      \begin{itemize}\footnotesize
+        \item \textbf{Leader election}: on timeout, a follower becomes a candidate, increments the \emph{term}, and asks for votes. A majority makes it leader.
+        \item \textbf{Log replication}: the leader appends client commands and replicates them. They commit once a majority acknowledges.
+        \item \textbf{Safety}: a candidate can only win if its log is at least as up to date as the voters' logs.
+      \end{itemize}
+      \begin{attackbox}{crash-only}
+        \footnotesize One malicious leader can corrupt a Raft cluster: it can send different entries to different followers. Raft assumes \textbf{nobody lies}.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{When is crash tolerance enough?}{Raft in blockchain platforms}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{Raft is used where nodes are trusted but may fail:}
+      \begin{itemize}\footnotesize
+        \item etcd (Kubernetes), Consul, CockroachDB;
+        \item the Hyperledger Fabric \textbf{ordering service} \cite{androulaki2018fabric}, where a consortium runs the orderers. Fabric v3 added a BFT orderer for the case where orderers do not trust each other.
+      \end{itemize}
+      \textbf{Raft is the wrong choice when:}
+      \begin{itemize}\footnotesize
+        \item any node may be \textbf{compromised};
+        \item operators belong to \textbf{competing} organisations;
+        \item nodes are \textbf{autonomous agents} whose behaviour cannot be fully verified.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \renewcommand{\arraystretch}{1.2}
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}l X X@{}}
+        \toprule
+        & \textbf{Raft} & \textbf{PBFT-family} \\
+        \midrule
+        Fault model & Crash & Byzantine \\
+        Nodes for $f$ faults & $2f+1$ & $3f+1$ \\
+        Messages per decision & $O(n)$ & $O(n^2)$, or $O(n)$ for HotStuff \\
+        Leader trusted? & Yes & No \\
+        Typical use & Internal clusters & Multi-party ledgers \\
+        \bottomrule
+      \end{tabularx}
+      \begin{projectbox}{decision}
+        \footnotesize Agents can be prompt-injected. \projectname{} \textbf{must} tolerate Byzantine validators.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{PBFT: the setting}{Castro and Liskov, OSDI 1999 \cite{castro1999pbft}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}
+        \item $n = 3f+1$ replicas, numbered $0..n{-}1$; up to $f$ may be Byzantine.
+        \item \textbf{Partial synchrony}: safety always holds; liveness holds after GST.
+        \item A \term{view} $v$ has a designated \term{primary} $p = v \bmod n$. The other replicas are \term{backups}.
+        \item Messages are authenticated (MACs or signatures); a replica cannot forge another's vote.
+        \item The client waits for $f+1$ \textbf{matching replies}. At least one of them must come from an honest replica.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{definitionbox}{certificate}
+        A set of $2f+1$ signed, matching messages from distinct replicas, \eg a \enquote{prepared certificate} for (view, seq, digest). It is \emph{transferable evidence} that a quorum agreed.
+      \end{definitionbox}
+      \begin{keyidea}
+        PBFT was the first BFT protocol fast enough for real services: an NFS file system replicated with PBFT was only about 3\% slower than the unreplicated one in the authors' benchmark.
+      \end{keyidea}
+      \begin{projectbox}{lab}
+        You will implement the normal case and a simplified view change in \code{labs/week02/pbft_sim.py}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{PBFT normal case}{Three phases: pre-prepare, prepare, commit}
+  \centering
+  \begin{tikzpicture}[x=1.15cm,y=0.62cm]
+    \foreach \r/\n in {0/client,1/{R0 (primary)},2/R1,3/R2,4/{R3 (faulty)}}{
+      \node[anchor=east,font=\scriptsize] at (-0.1,-\r) {\n};
+      \draw[acGray!50] (0,-\r) -- (10.6,-\r);}
+    \foreach \x/\t in {0.6/request,2.2/pre-prepare,4.4/prepare,6.8/commit,9.2/reply}{
+      \node[font=\scriptsize\bfseries,text=acNavy] at (\x,0.75) {\t};}
+    \foreach \x in {1.3,3.2,5.6,8.0}{\draw[acGray!40,densely dashed] (\x,0.5) -- (\x,-4.3);}
+    \draw[acarrow,draw=acNavy] (0.1,0) -- (1.3,-1);
+    \foreach \t in {2,3,4}{\draw[acarrow,draw=acBlue] (1.3,-1) -- (3.2,-\t);}
+    \foreach \s in {2,3}{\foreach \t in {1,2,3,4}{\ifnum\s=\t\else\draw[acarrow,draw=acTeal] (3.2,-\s) -- (5.6,-\t);\fi}}
+    \foreach \s in {1,2,3}{\foreach \t in {1,2,3,4}{\ifnum\s=\t\else\draw[acarrow,draw=acAmber] (5.6,-\s) -- (8.0,-\t);\fi}}
+    \foreach \s in {1,2,3}{\draw[acarrow,draw=acGreen] (8.0,-\s) -- (10.4,0);}
+    \node[font=\large,text=acRed] at (3.2,-4) {\ding{55}};
+  \end{tikzpicture}
+  \vspace{0.1cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \footnotesize\textbf{Pre-prepare}: the primary assigns sequence number $s$ to request $m$ and broadcasts $\langle v,s,d(m)\rangle$.
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize\textbf{Prepare}: each backup that accepts it broadcasts \code{PREPARE(v,s,d)}. With $2f$ matching prepares plus the pre-prepare, it is \emph{prepared}.
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize\textbf{Commit}: broadcast \code{COMMIT(v,s,d)}. With $2f+1$ commits it is \emph{committed}: execute in order of $s$ and reply.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Why three phases?}{Each phase closes a different gap}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.3}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Phase} & \textbf{What it guarantees} \\
+        \midrule
+        Pre-prepare & The primary proposes \emph{one} order. A backup accepts at most one digest per $(v,s)$. \\
+        Prepare & \textbf{Agreement within a view}: no two honest replicas become prepared for different digests at the same $(v,s)$, because the quorums intersect. This defeats an \emph{equivocating primary}. \\
+        Commit & \textbf{Durability across views}: if a request committed at one honest replica, at least $f+1$ honest replicas are prepared for it, so any new primary will learn about it during the view change. \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{equivocating primary ($n=4$)}
+        \footnotesize The primary sends digest $d_A$ to R1 and R3, and $d_B$ to R2. Only $d_A$ can gather $2f+1=3$ matching votes (R1, R3 and the primary). R2 never becomes prepared for $d_B$. \textbf{Safety holds}; R2 later catches up.
+      \end{examplebox}
+      \begin{keyidea}
+        Two-phase protocols suffice for crash faults. The extra phase is the price of Byzantine faults \emph{together with} leader changes.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{View change}{Replacing a faulty primary}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{enumerate}\footnotesize
+        \item A backup starts a \textbf{timer} when it learns of a request. If the request has not executed when the timer expires, it suspects the primary.
+        \item It broadcasts \code{VIEW-CHANGE(v+1, P)}, where $P$ holds its \textbf{prepared certificates}.
+        \item The new primary $p' = (v+1) \bmod n$ collects $2f+1$ view-change messages and broadcasts \code{NEW-VIEW} with:
+          \begin{itemize}\footnotesize
+            \item the view-change messages, as proof;
+            \item pre-prepares that \textbf{re-propose} every request prepared in the old view, with its old sequence number.
+          \end{itemize}
+        \item Replicas check the \code{NEW-VIEW} and continue in view $v+1$.
+        \item Timeouts \textbf{double} with each failed view change, so that after GST some view lasts long enough.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.5cm]
+        \node[acbox,fill=acLight] (v0) {view 0\\primary R0 \hl{(silent)}};
+        \node[acbox,fill=acAmber!15,below=of v0] (vc) {timeout $\to$ VIEW-CHANGE(1)\\from $2f+1$ replicas};
+        \node[acbox,fill=acTeal!15,below=of vc] (v1) {view 1\\primary R1: NEW-VIEW};
+        \draw[acarrow] (v0) -- (vc); \draw[acarrow] (vc) -- (v1);
+      \end{tikzpicture}
+      \begin{attackbox}{lab simplification}
+        \footnotesize Our lab skips prepared certificates and re-proposes the \emph{pending} requests. That is safe in the lab scenarios but not in general. Fixing it is an extension task.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{PBFT complexity and scalability}{The $O(n^2)$ wall}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.2cm,height=4.6cm,xlabel={\scriptsize replicas $n$},ylabel={\scriptsize messages / decision},
+            ymode=log,xtick={4,16,32,64,100},tick label style={font=\tiny},legend style={font=\tiny,at={(0.02,0.98)},anchor=north west}]
+          \addplot[acRed,thick,mark=*,mark size=1.2pt] coordinates {(4,27) (16,495) (32,2015) (64,8127) (100,19899)};
+          \addplot[acTeal,thick,mark=square*,mark size=1.2pt] coordinates {(4,32) (16,128) (32,256) (64,512) (100,800)};
+          \legend{PBFT $\approx 2n^2$, HotStuff $\approx 8n$}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item Normal case: $(n-1)$ pre-prepares $+\, 2n(n-1)$ prepares and commits. For $n=4$ that is 27 messages; for $n=100$ it is 19\,899.
+        \item The view change is even more expensive: $O(n^3)$ message bits with signatures in naive versions.
+        \item In practice, PBFT-style protocols work well up to a few dozen replicas.
+        \item Batching (many requests per instance) and pipelining raise throughput.
+      \end{itemize}
+      \begin{projectbox}{40 agents}
+        \footnotesize With 40 validator agents, PBFT needs $\approx$3\,200 messages per decision. Options: a \textbf{committee} of validators (\SP{39}), \textbf{HotStuff}-style aggregation (\SP{03}), or batching alerts per block.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{From PBFT to blockchain BFT}{What changes when you build a chain}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Aspect} & \textbf{PBFT (1999)} & \textbf{Modern blockchain BFT} \\
+    \midrule
+    Unit of agreement & One client request per sequence number & A \textbf{block} of many transactions per height \\
+    Leader & Stable until suspected (view change) & \textbf{Rotating} every block or round (fairness, censorship resistance) \\
+    Authentication & MACs (fast) & \textbf{Signatures}, often aggregated (BLS, threshold) \\
+    Membership & Fixed replica set & \textbf{Dynamic} validator set, often stake-weighted \\
+    Communication & All-to-all & All-to-all (Tendermint) or \textbf{linear} via the leader (HotStuff) \\
+    Accountability & Implicit & \textbf{Slashing}: signed conflicting votes are punishable evidence \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    Modern chains combine BFT safety with \textbf{economic accountability}: a validator that equivocates leaves signed proof of it and loses stake.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Classical consensus}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Byzantine Generals: with oral messages you need $n\ge3f+1$.
+        \item \textbf{Raft/Paxos} tolerate crashes ($2f+1$ nodes) but trust the leader.
+        \item \textbf{PBFT}: pre-prepare, prepare, commit, with $2f+1$ quorums and view changes under partial synchrony.
+        \item The prepare phase defeats equivocation; the commit phase makes decisions survive view changes.
+        \item $O(n^2)$ messages limit PBFT to a few dozen nodes.
+        \item Blockchain BFT adds blocks, rotating leaders, aggregated signatures and slashing.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why does the client wait for $f+1$ matching replies and not just one?
+          \item What does a prepared certificate prove?
+          \item In a 7-replica PBFT network, what is $f$ and what is the quorum size?
+          \item Why can a single malicious Raft leader break safety?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

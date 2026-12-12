@@ -1,0 +1,24 @@
+name: sp29-federated-learning
+
+on:
+  push:
+    paths: ["subprojects/sp29-federated-learning/**", "labs/week03/contracts/AgentRegistry.sol", ".github/workflows/sp29.yml"]
+  pull_request:
+    paths: ["subprojects/sp29-federated-learning/**", "labs/week03/contracts/AgentRegistry.sol", ".github/workflows/sp29.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: subprojects/sp29-federated-learning
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: subprojects/sp29-federated-learning/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -c "import solcx; solcx.install_solc('0.8.24')"
+      - run: python -m pytest -q

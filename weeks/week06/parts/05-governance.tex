@@ -1,0 +1,228 @@
+% ===================== Section 5: Governance, safety and ethics (10) =========
+\weeksection{Governance, Safety and Ethics}{Threat model of the agent chain, DAO governance, circuit breakers, accountability, legal and ethical questions, evaluation methodology and open research problems.}
+
+\begin{frame}{Threat model of the agent chain itself}{Attacking the defenders}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabularx}{\textwidth}{@{}l X X l@{}}
+    \toprule
+    \textbf{Layer} & \textbf{Attack} & \textbf{Main defences} & \textbf{SP} \\
+    \midrule
+    Identity & Sybil agents; stolen agent keys & Credentials + stake + attestation; quotas; rotation & 06, 07, 10 \\
+    Ledger & $\ge 1/3$ validators compromised; partition; DoS & Organisational diversity; monitoring; fallback mode & 01, 37 \\
+    Judgment & Injected or colluding analysts; copied votes & Guards; commit-reveal; diverse committees; reputation & 04, 20, 31, 32 \\
+    Evidence & Forged telemetry; eclipsed sentinels & Corroboration across organisations; evidence anchoring & 05, 20, 26 \\
+    Learning & Poisoned FL updates; poisoned RAG & Robust aggregation; signed, anchored knowledge & 14, 29 \\
+    Supply chain & Backdoored model, prompt or tool server & Model and prompt registry; attestation; pinning & 35 \\
+    Contracts & Bugs, upgrade backdoors & Tests, analysis, audits; timelocked upgrades & 36, 40 \\
+    Response & Defender-induced DoS (tricked into blocking) & Graduated autonomy; allow-lists; expiry; rollback & 22, 23 \\
+    Governance & Capture by a coalition & Voting by organisation; supermajorities; timelocks & 36 \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.1cm}
+  \begin{keyidea}
+    Every sub-project must state which rows of this table it addresses, and test at least one of the attacks in the testbed (\SP{33}, \SP{37}).
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Governance as a DAO}{Humans set the rules; agents follow them}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      The \code{Governance} contract (\SP{36}) controls:
+      \begin{itemize}\footnotesize
+        \item admission and removal of \textbf{member organisations};
+        \item \textbf{parameters}: quorums, committee sizes, reputation rules, slashing amounts;
+        \item \textbf{playbooks}: which actions are allowed at which tier;
+        \item the \textbf{model and prompt allow-list} (\SP{35});
+        \item \textbf{contract upgrades}.
+      \end{itemize}
+      \textbf{Process}: proposal $\to$ discussion period $\to$ vote (one organisation, one vote; supermajority for critical changes) $\to$ \textbf{timelock} $\to$ execution.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{may agents vote in governance?}
+        \footnotesize Agents can \emph{draft} proposals (\enquote{raise the committee size for phishing alerts: false-negative rate up 12\% this month}) with evidence. \textbf{Votes are cast by organisations}, through their human governance processes. Agents operate the system; people govern it.
+      \end{examplebox}
+      \begin{attackbox}{governance attacks}
+        \footnotesize Flash proposals, low turnout and vote buying. Use timelocks, quorums on turnout, and delays for changes to membership.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Circuit breakers and human override}{Autonomy with an off switch}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Pause}: an emergency multisig of member security officers ($m$-of-$n$) can pause playbook execution, never history.
+        \item \textbf{Rate breakers}: automatic pause if actions exceed thresholds (\eg more than 50 blocks per hour, or any block of an allow-listed range).
+        \item \textbf{Scope breakers}: tier 3--4 actions require owner consent by design.
+        \item \textbf{Kill switch per agent}: each organisation can instantly suspend its own agents.
+        \item Every use of a breaker is an on-chain event, with justification, reviewed later by governance.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        \enquote{Independent of human influence} should mean \textbf{no human is needed to operate it} and \textbf{no single human can secretly manipulate it}. It must not mean \enquote{no human can stop it}.
+      \end{keyidea}
+      \begin{attackbox}{breaker abuse}
+        \footnotesize An attacker who compromises the emergency multisig can pause the defence at the worst moment. Keep the breaker narrow, multi-party, logged, and time-limited.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Accountability and audit}{Every decision explainable after the fact}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      For any action, an auditor (human or agent, \SP{34}) can reconstruct:
+      \begin{enumerate}\footnotesize
+        \item \textbf{what} was observed: evidence hashes, retrievable under access control;
+        \item \textbf{who} reported and voted: DIDs, organisations, reputations at that time;
+        \item \textbf{how} each agent reasoned: model hash, prompt hash, reasoning trace hash;
+        \item \textbf{which rule} authorised the action: playbook version and quorum met;
+        \item \textbf{what} was done, by whom, with which result.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        The blockchain turns \enquote{the AI did it} into a precise, verifiable chain of responsibility: organisation $\to$ agent $\to$ model and prompt $\to$ evidence $\to$ rule $\to$ action.
+      \end{keyidea}
+      \begin{projectbox}{SP34}
+        \footnotesize The audit explorer: rebuild a full incident timeline from events and verify every hash, with natural-language summaries generated by an auditor agent.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Legal and ethical questions}{To discuss in every project report}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Liability}: who is responsible for a wrong automated block that stops a hospital service? The consortium agreement must assign it (owner, voters, operator).
+        \item \textbf{Regulation}: GDPR (personal data in logs) \cite{gdpr2016}; the EU AI Act's human-oversight and logging duties for high-risk systems \cite{euaiact2024}; sector rules (health, finance, critical infrastructure).
+        \item \textbf{Proportionality}: automated responses must be the least harmful effective option.
+        \item \textbf{Cross-border data and actions}: members in different jurisdictions.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Dual use}: red-team and offensive agents (\SP{33}) stay in authorised sandboxes; publish defences, not weaponised tooling.
+        \item \textbf{Fairness among members}: large members should not dominate decisions affecting small ones.
+        \item \textbf{Transparency to affected parties}: blocked customers deserve an explanation and a remedy channel.
+        \item \textbf{Risk management}: map the system against the NIST AI RMF functions (Govern, Map, Measure, Manage) \cite{nist2023airmf}.
+      \end{itemize}
+      \begin{notebox}{Report requirement}
+        \footnotesize Each sub-project report includes a one-page \enquote{ethics and risk} section.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Evaluation methodology for the capstone}{How we will know it works}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \textbf{Baselines} to compare against:
+      \begin{enumerate}
+        \item a single agent acting alone;
+        \item a multi-agent system without a ledger (orchestrator);
+        \item \projectname{} with each mechanism switched on in turn (ablation).
+      \end{enumerate}
+      \textbf{Scenarios} (in the testbed, \SP{37}): port scans, brute force, lateral movement, exfiltration, ransomware-like file changes, plus \textbf{attacks on the agents}: injection via logs, Sybil agents, Byzantine analysts, validator loss.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \textbf{Metrics} (\SP{38}):
+      \begin{itemize}
+        \item detection precision, recall and F1; false-block rate;
+        \item MTTD, MTTR, latency per pipeline step;
+        \item attack success rate against the agents;
+        \item decisions still correct with $k$ Byzantine agents;
+        \item cost: tokens, gas, messages per alert;
+        \item Nakamoto coefficient (in organisations).
+      \end{itemize}
+      \begin{keyidea}
+        Report \textbf{negative results} too: where the chain added cost without benefit.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Open research problems}{Where a Master's thesis can start}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{enumerate}\footnotesize
+        \item \textbf{Semantic consensus} with provable guarantees under adversarial paraphrase.
+        \item \textbf{Verifiable LLM inference} at practical cost: deterministic serving, opML for transformers, TEE-GPU attestation.
+        \item \textbf{Incentive-compatible truthful reporting} without immediate ground truth (peer prediction).
+        \item \textbf{Collusion detection} among LLM agents, including steganographic channels \cite{motwani2024secret}.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{enumerate}\footnotesize
+        \setcounter{enumi}{4}
+        \item \textbf{Robustness to correlated failure}: measuring and enforcing model diversity.
+        \item \textbf{Scaling} judgment consensus to thousands of agents with committees and rollups.
+        \item \textbf{Formal verification} of playbook contracts: no allow-listed asset can ever be blocked.
+        \item \textbf{Human--agent governance}: when and how humans should intervene.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+  \begin{keyidea}
+    Many sub-projects touch one of these problems. A well-measured prototype with honest limitations is a publishable workshop paper.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Course synthesis}{Where every week lands in the architecture}
+  \centering
+  \begin{tikzpicture}[node distance=0.25cm,
+      lay/.style={minimum width=6.6cm,minimum height=0.55cm,font=\scriptsize},
+      wk/.style={acbox,fill=acLight,font=\tiny,text width=3.6cm}]
+    \node[aclayer=acAmber,lay] (l5) {L5 Applications \& governance};
+    \node[aclayer=acPurple,lay,below=of l5] (l4) {L4 Agent runtime};
+    \node[aclayer=acRed,lay,below=of l4] (l3) {L3 Coordination contracts};
+    \node[aclayer=acGreen,lay,below=of l3] (l2) {L2 Trust \& identity};
+    \node[aclayer=acBlue,lay,below=of l2] (l1) {L1 Ledger \& consensus};
+    \node[aclayer=acNavy,lay,below=of l1] (l0) {L0 Monitored network};
+    \node[wk,right=0.6cm of l5] {W6 governance, ethics, evaluation};
+    \node[wk,right=0.6cm of l4] {W5 LLMs, ReAct, guards, MAS, SOC};
+    \node[wk,right=0.6cm of l3] {W3 contracts, patterns; W6 judgment consensus};
+    \node[wk,right=0.6cm of l2] {W4 DIDs, VCs, PETs, attestation; W2 stake, reputation};
+    \node[wk,right=0.6cm of l1] {W1 data \& P2P; W2 BFT, QBFT; W4 scaling};
+    \node[wk,right=0.6cm of l0] {W5 IDS, ATT\&CK, STIX; testbed};
+  \end{tikzpicture}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    You now hold every concept the capstone needs. The project is about \textbf{integrating them carefully} and \textbf{measuring honestly}.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Governance, safety and ethics}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item The agent chain has its own threat model across nine layers.
+        \item Organisations govern through a DAO with timelocks; agents operate.
+        \item Circuit breakers: narrow, multi-party, logged, time-limited.
+        \item Full accountability chain: organisation, agent, model and prompt, evidence, rule, action.
+        \item Legal and ethical duties: liability, GDPR, AI Act, proportionality, dual use.
+        \item Evaluate against baselines with ablations; report negative results.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why do organisations, not agents, vote in governance?
+          \item What can the emergency pause stop, and what can it not?
+          \item List the five things an auditor must be able to reconstruct.
+          \item Name two baselines for evaluating \projectname.
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

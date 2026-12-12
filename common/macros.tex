@@ -1,0 +1,85 @@
+% ---------------------------------------------------------------------------
+% macros.tex -- content macros that work in BOTH beamer and article mode
+% ---------------------------------------------------------------------------
+
+% ----- coloured "PPT callout" boxes ---------------------------------------
+\tcbset{
+  acfont/.style={fontupper=\footnotesize},
+  acbase/.style={enhanced, colback=#1!5!white, colframe=#1, boxrule=0.5pt,
+    arc=1.5pt, left=3pt, right=3pt, top=1pt, bottom=1pt, boxsep=2pt,
+    fonttitle=\bfseries\scriptsize, coltitle=white, colbacktitle=#1,
+    toptitle=0.5pt, bottomtitle=0.5pt, before skip=3pt, after skip=3pt,
+    halign=flush left, acfont},
+}
+\newtcolorbox{definitionbox}[2][]{acbase=acBlue, title={Definition --- #2}, #1}
+\newtcolorbox{keyidea}[1][]{acbase=acAmber, title={Key idea}, #1}
+\newtcolorbox{examplebox}[2][]{acbase=acGreen, title={Example --- #2}, #1}
+\newtcolorbox{attackbox}[2][]{acbase=acRed, title={Threat --- #2}, #1}
+\newtcolorbox{labbox}[2][]{acbase=acPurple, title={Lab --- #2}, #1}
+\newtcolorbox{projectbox}[2][]{acbase=acTeal, title={Project link --- #2}, #1}
+\newtcolorbox{selfcheck}[1][]{acbase=acGray, title={Self-check}, #1}
+\newtcolorbox{notebox}[2][]{acbase=acNavy, title={#2}, #1}
+\newtcolorbox{plainbox}[1][]{acbase=acGray, #1}
+
+% ----- inline helpers -------------------------------------------------------
+\newcommand{\term}[1]{\textbf{\textcolor{acBlue}{#1}}}
+\newcommand{\hl}[1]{\textcolor{acRed}{\textbf{#1}}}
+\newcommand{\good}[1]{\textcolor{acGreen}{\textbf{#1}}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\cmark}{\textcolor{acGreen}{\ding{51}}}
+\newcommand{\xmark}{\textcolor{acRed}{\ding{55}}}
+\newcommand{\eg}{e.g.\@\xspace}
+\newcommand{\ie}{i.e.\@\xspace}
+\newcommand{\etal}{et~al.\@\xspace}
+\newcommand{\badge}[2]{\tcbox[on line, colback=#1, colframe=#1, coltext=white,
+  boxsep=0.5pt, left=1.5pt, right=1.5pt, top=0pt, bottom=0pt, arc=1pt,
+  fontupper=\bfseries\tiny]{#2}}
+\newcommand{\SP}[1]{\badge{acTeal}{SP#1}}
+\newcommand{\WP}[1]{\badge{acNavy}{WP#1}}
+\newcommand{\difficulty}[1]{%
+  \textcolor{acAmber}{\foreach \i in {1,...,5}{\ifnum\i>#1\relax\ding{73}\else\ding{72}\fi}}}
+
+% ----- code listings --------------------------------------------------------
+\lstdefinelanguage{Solidity}{
+  morekeywords=[1]{pragma,solidity,contract,interface,library,abstract,function,
+    modifier,event,emit,struct,enum,mapping,returns,return,public,private,
+    internal,external,view,pure,payable,memory,storage,calldata,constant,
+    immutable,if,else,for,while,do,break,continue,require,revert,assert,new,
+    delete,import,is,override,virtual,constructor,error,using,unchecked,
+    indexed,true,false,receive,fallback,this,msg,block,tx,type},
+  morekeywords=[2]{address,bool,string,bytes,bytes4,bytes32,uint,uint8,uint16,
+    uint32,uint64,uint128,uint256,int,int256},
+  sensitive=true,
+  morecomment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]"
+}
+\lstdefinelanguage{JSON}{
+  morestring=[b]", sensitive=true,
+  morekeywords={true,false,null}
+}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{acBlue}\bfseries,
+  keywordstyle=[2]\color{acPurple}\bfseries,
+  commentstyle=\color{acGray}\itshape,
+  stringstyle=\color{acGreen},
+  backgroundcolor=\color{acLight},
+  frame=leftline, framerule=1.5pt, rulecolor=\color{acTeal},
+  xleftmargin=5pt, framexleftmargin=3pt,
+  showstringspaces=false, upquote=true,
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true, tabsize=4,
+  aboveskip=3pt, belowskip=3pt,
+}
+\lstdefinestyle{py}{language=Python,
+  morekeywords={async,await,True,False,None,self,with,as,yield,lambda,nonlocal}}
+\lstdefinestyle{sol}{language=Solidity}
+\lstdefinestyle{json}{language=JSON}
+\lstdefinestyle{sh}{language=bash, morekeywords={pip,python,forge,anvil,cast,git,docker}}
+\lstdefinestyle{tiny}{basicstyle=\ttfamily\tiny}
+% named ranges in lab files:  "# [nameBegin]" ... "# [nameEnd]"  (or // for Solidity)
+\lstdefinestyle{pyrange}{style=py, rangeprefix=\#\ [, rangesuffix=],
+  includerangemarker=false}
+\lstdefinestyle{solrange}{style=sol, rangeprefix=//\ [, rangesuffix=],
+  includerangemarker=false}
+\newcommand{\labdir}{../../labs}

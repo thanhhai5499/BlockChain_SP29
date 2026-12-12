@@ -1,0 +1,287 @@
+% ===================== Section 4: PoS and modern BFT (11) ===================
+\weeksection{Proof-of-Stake and Modern BFT}{Stake-weighted consensus, Casper/Gasper, Tendermint, HotStuff, DAG-based BFT and permissioned QBFT, and how to choose one for an agent network.}
+
+\begin{frame}{Proof-of-stake: the idea}{Replace burned energy with locked capital}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}
+        \item Validators \textbf{lock a deposit} (stake) in the protocol.
+        \item The chance to propose a block and the weight of a vote are \textbf{proportional to stake}.
+        \item Misbehaviour that leaves cryptographic evidence (\eg signing two conflicting blocks) is punished by \term{slashing}: losing part of the deposit.
+        \item Rewards come from issuance and fees, as in PoW.
+      \end{itemize}
+      \begin{keyidea}
+        PoS turns Sybil resistance into \textbf{economics}: 1 coin = 1 vote. It also adds \textbf{accountability}, because misbehaviour is attributable to a specific key.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \foreach \i/\s/\c in {0/40/acTeal,1/25/acBlue,2/20/acPurple,3/15/acAmber}{
+          \node[acbox,fill=\c!15,draw=\c,minimum width=\s*0.07cm+0.5cm,minimum height=0.45cm,anchor=west,font=\tiny] at (0,-\i*0.6) {V\i: \s\%};}
+        \node[aclabel,anchor=west] at (0,-2.5) {proposer chosen with probability = stake share};
+      \end{tikzpicture}
+      \begin{attackbox}{new problems}
+        \footnotesize PoS brings its own attacks: \textbf{nothing-at-stake}, \textbf{long-range} attacks, stake \textbf{centralisation}, and the need for unbiased \textbf{randomness} (Section 5).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Chain-based PoS and randomness}{Ouroboros and friends \cite{kiayias2017ouroboros}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Chain-based PoS} keeps Nakamoto's longest-chain idea but replaces the PoW lottery with a stake-weighted lottery over time \emph{slots}.
+      \begin{itemize}\footnotesize
+        \item Time is divided into \textbf{slots} and \textbf{epochs}.
+        \item Slot leaders are drawn from a \textbf{random seed} weighted by stake.
+        \item Ouroboros was the first PoS protocol with a rigorous security proof, assuming an honest stake majority.
+      \end{itemize}
+      \textbf{Where does the randomness come from?}
+      \begin{itemize}\footnotesize
+        \item Verifiable random functions (VRFs): each validator privately checks whether it won.
+        \item RANDAO (Ethereum): commit-reveal mixing of validator contributions.
+        \item Threshold signatures and coin tossing.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{definitionbox}{VRF}
+        A function where the holder of $sk$ computes $y = F_{sk}(x)$ and a proof $\pi$. Anyone with $pk$ can verify that $y$ is correct, yet nobody can predict $y$ without $sk$.
+      \end{definitionbox}
+      \begin{attackbox}{grinding}
+        \footnotesize If a validator can influence the seed, it can retry until it wins more slots. Commit-reveal and VRFs limit this \emph{grinding}.
+      \end{attackbox}
+      \begin{projectbox}{task assignment}
+        \footnotesize The same tools let \projectname{} pick \textbf{random, unpredictable committees} of agents to review an alert, so an attacker cannot target the reviewers in advance (\SP{13}, \SP{20}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Ethereum: Casper FFG and Gasper}{Finality gadget on top of a fork-choice rule \cite{buterin2017casper,buterin2020gasper}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acblock,minimum width=1.2cm,fill=acGreen!20,draw=acGreen] (e0) {epoch 0\\\tiny finalised};
+        \node[acblock,minimum width=1.2cm,fill=acGreen!20,draw=acGreen,right=of e0] (e1) {epoch 1\\\tiny finalised};
+        \node[acblock,minimum width=1.2cm,fill=acBlue!15,draw=acBlue,right=of e1] (e2) {epoch 2\\\tiny justified};
+        \node[acblock,minimum width=1.2cm,right=of e2] (e3) {epoch 3\\\tiny pending};
+        \draw[acflow] (e1) -- (e0); \draw[acflow] (e2) -- (e1); \draw[acarrow] (e3) -- (e2);
+        \draw[acmsg,bend left=40] (e1.north) to node[aclabel,above]{$\ge$2/3 stake votes} (e2.north);
+      \end{tikzpicture}
+      \par\medskip
+      \footnotesize
+      \begin{itemize}
+        \item A slot lasts 12\,s; an epoch has 32 slots (6.4 min).
+        \item Validators vote for a source $\to$ target pair of epoch checkpoints. A link with $\ge 2/3$ of stake \textbf{justifies} the target, and justifying the next epoch \textbf{finalises} the source.
+        \item Finality typically arrives after about 2 epochs ($\approx$13 minutes).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \textbf{\small Slashing conditions}
+      \begin{itemize}\footnotesize
+        \item \textbf{Double vote}: two different votes for the same target epoch.
+        \item \textbf{Surround vote}: a vote whose source/target range surrounds another of the same validator's votes.
+      \end{itemize}
+      \begin{keyidea}
+        \textbf{Accountable safety}: two conflicting finalised checkpoints are only possible if $\ge 1/3$ of stake broke a slashing rule, and the evidence identifies them.
+      \end{keyidea}
+      \begin{notebox}{Hybrid design}
+        LMD-GHOST keeps the chain live (availability); Casper FFG adds finality (consistency). This is a practical answer to CAP.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Tendermint / CometBFT}{BFT consensus for blockchains \cite{buchman2018tendermint,kwon2016cosmos}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.55cm,
+          st/.style={acbox,fill=acLight,minimum width=1.5cm,minimum height=0.6cm}]
+        \node[st] (np) {NewHeight};
+        \node[st,right=of np] (pr) {Propose};
+        \node[st,right=of pr] (pv) {Prevote};
+        \node[st,below=of pv] (pc) {Precommit};
+        \node[st,left=of pc,fill=acGreen!15] (cm) {Commit};
+        \draw[acarrow] (np) -- (pr); \draw[acarrow] (pr) -- (pv);
+        \draw[acarrow] (pv) -- node[aclabel,right]{+2/3 prevotes} (pc);
+        \draw[acarrow] (pc) -- node[aclabel,above]{+2/3 precommits} (cm);
+        \draw[acarrow] (cm) -| (np);
+        \draw[acarrow,densely dashed,acRed] (pc.south) -- ++(0,-0.4) -| node[aclabel,pos=0.25,below]{timeout: round $r+1$} (pr.south);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Rounds at each height: a \textbf{rotating proposer}, then two voting steps (prevote, precommit) weighted by voting power.
+        \item \textbf{Locking}: after precommitting a block, a validator stays \emph{locked} on it unless it sees a newer polka ($+2/3$ prevotes). This ensures safety across rounds.
+        \item \textbf{Instant finality}: a committed block is never reverted while fewer than $1/3$ of voting power is Byzantine.
+        \item Application logic connects through \textbf{ABCI}, so any language can implement the state machine. This is the basis of the Cosmos SDK.
+      \end{itemize}
+      \begin{keyidea}
+        Tendermint is essentially PBFT recast for blockchains: rotating leaders, gossip instead of all-to-all, and signatures as evidence.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{HotStuff}{Linear communication, responsiveness and pipelining \cite{yin2019hotstuff}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.25cm]
+        \node[acagent,minimum size=0.9cm] (L) {leader};
+        \foreach \a/\n in {200/A,240/B,300/C,340/D}{\node[acnode,minimum size=0.55cm] (\n) at ($(L)+(\a:1.8)$) {\tiny};}
+        \foreach \n in {A,B,C,D}{\draw[acarrow,draw=acBlue] (L) to[bend left=12] (\n); \draw[acarrow,draw=acTeal] (\n) to[bend left=12] (L);}
+        \node[acbox,font=\tiny,fill=acAmber!15,above=0.3cm of L] {QC = aggregate of $2f+1$ votes};
+      \end{tikzpicture}
+      \par\scriptsize Votes go only to the leader, which aggregates them into one \textbf{quorum certificate} (QC). This is $O(n)$ per phase.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Phases \emph{prepare}, \emph{pre-commit}, \emph{commit}, \emph{decide}, each driven by the leader with a QC.
+        \item \textbf{Linear view change}: a new leader simply forwards the highest QC it knows. No $O(n^2)$ view-change messages.
+        \item \textbf{Optimistic responsiveness}: after GST, the protocol moves at the speed of the actual network, not of a timeout.
+        \item \textbf{Chained HotStuff}: each phase of block $k$ doubles as an earlier phase of block $k{+}1$, giving one block per round trip.
+      \end{itemize}
+      \begin{projectbox}{SP03}
+        \footnotesize HotStuff with aggregated signatures is the recommended base for the \textbf{reputation-weighted BFT} prototype: weights fit naturally into QC thresholds.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{DAG-based BFT}{Separate data dissemination from ordering \cite{danezis2022narwhal}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[x=0.9cm,y=0.7cm]
+        \foreach \r in {0,1,2,3}{\node[aclabel] at (\r*1.2,-3.6) {round \r};
+          \foreach \v in {0,1,2,3}{\node[circle,draw=acNavy,fill=acLight,minimum size=0.35cm,inner sep=0] (n\r\v) at (\r*1.2,-\v*1.0) {};}}
+        \foreach \r/\p in {1/0,2/1,3/2}{\foreach \v in {0,1,2,3}{\foreach \u in {0,1,2}{\pgfmathtruncatemacro{\w}{mod(\v+\u,4)}\draw[acGray!60,-{Stealth[length=1mm]}] (n\r\v) -- (n\p\w);}}}
+        \node[circle,draw=acTeal,fill=acTeal!40,minimum size=0.35cm,inner sep=0] at (n20) {};
+        \node[aclabel,anchor=west] at (3.9,0) {leader vertex};
+      \end{tikzpicture}
+      \par\scriptsize Each validator broadcasts a batch per round that references $2f+1$ batches of the previous round.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Narwhal} is a mempool protocol: validators reliably broadcast transaction batches and build a \textbf{DAG} of certificates.
+        \item \textbf{Ordering} (Tusk, Bullshark) is almost free: the validators interpret the DAG locally and commit \enquote{leader} vertices together with their causal history.
+        \item Throughput scales with the number of validators; the paper reports over 100\,000 tx/s in WAN experiments.
+        \item Used, with variants, by the Sui and Aptos blockchains.
+      \end{itemize}
+      \begin{keyidea}
+        The leader is no longer a bandwidth bottleneck: \textbf{everyone} disseminates data and consensus only orders references.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Permissioned BFT for consortia: PoA, IBFT and QBFT}{What \SP{01} will deploy}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Proof of Authority (PoA)}: a fixed set of known validators, identified by keys and endorsed by organisations, produces blocks.
+      \begin{itemize}\footnotesize
+        \item \textbf{QBFT} (Hyperledger Besu, GoQuorum) is a PBFT/IBFT-style protocol for EVM chains, with immediate finality and tolerance of $f$ Byzantine validators among $3f+1$.
+        \item Validators are \textbf{added or removed by voting} (block-header votes or a validator-management smart contract).
+        \item Fully \textbf{EVM-compatible}: the same Solidity contracts and web3 tooling as Ethereum (Week~3).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{projectbox}{reference deployment}
+        \footnotesize \projectname{} runs a \textbf{Besu QBFT network} in which each participating organisation's \emph{validator agent} holds a validator key (\SP{01}). For development, everyone uses a single-node \code{anvil} chain.
+      \end{projectbox}
+      \begin{attackbox}{PoA trust}
+        \footnotesize PoA trades openness for speed. The validator-admission process becomes the critical security control, so it must be multi-party and auditable (\SP{10}, \SP{36}).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Comparison of consensus families}{Cheat sheet}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l l l l X@{}}
+    \toprule
+    \textbf{Protocol} & \textbf{Faults} & \textbf{Finality} & \textbf{Msgs / decision} & \textbf{Typical deployment} \\
+    \midrule
+    Raft & $f$ crash of $2f{+}1$ & Immediate & $O(n)$ & etcd, Fabric ordering \\
+    PBFT & $f$ Byz. of $3f{+}1$ & Immediate & $O(n^2)$ & Research, early permissioned chains \\
+    Tendermint & $<1/3$ voting power & Immediate & $O(n^2)$ via gossip & Cosmos zones \\
+    HotStuff & $f$ Byz. of $3f{+}1$ & Immediate (3-chain) & $O(n)$ & Diem-family chains, research \\
+    QBFT / IBFT & $f$ Byz. of $3f{+}1$ & Immediate & $O(n^2)$ & Besu/GoQuorum consortia \\
+    Narwhal + Bullshark & $f$ Byz. of $3f{+}1$ & Immediate & amortised $O(n)$ & Sui \\
+    Nakamoto PoW & $<50\%$ hash (less with selfish mining) & Probabilistic & $O(n)$ gossip & Bitcoin \\
+    Gasper PoS & $<1/3$ stake for safety & $\approx$2 epochs & aggregated & Ethereum \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.1cm}
+  \begin{keyidea}
+    No protocol wins on every axis. Choose by \textbf{membership} (open or known), \textbf{finality requirement}, \textbf{scale} ($n$) and \textbf{trust model}.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Choosing consensus for \projectname}{Requirements-driven design}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}X l@{}}
+        \toprule
+        \textbf{Requirement} & \textbf{Implication} \\
+        \midrule
+        Known organisations, vetted agents & Permissioned \\
+        Agents may be compromised & Byzantine-tolerant \\
+        Response actions cannot be undone & Deterministic finality \\
+        Seconds, not minutes & BFT, not PoW \\
+        Agents join and leave & Dynamic validator set \\
+        Some agents more reliable & Reputation weighting \\
+        40+ agents & Committees or $O(n)$ BFT \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{projectbox}{the two-layer design}
+        \footnotesize
+        \textbf{Layer 1, ledger consensus}: QBFT among validator agents (\SP{01}), or a reputation-weighted HotStuff prototype (\SP{03}). It orders \emph{transactions}.\par\smallskip
+        \textbf{Layer 2, judgment consensus}: smart-contract voting among a random committee of analyst agents on \emph{what an alert means} (\SP{04}, \SP{20}). It orders \emph{opinions}.
+      \end{projectbox}
+      \begin{keyidea}
+        Agreeing on the \emph{order of messages} (layer 1) is a solved problem. Agreeing on the \emph{truth of an LLM judgment} (layer 2) is the research frontier of this course.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Proof-of-stake and modern BFT}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item PoS weights votes by \textbf{locked stake} and punishes provable misbehaviour by \textbf{slashing}.
+        \item Ethereum combines LMD-GHOST (liveness) with Casper FFG (\textbf{accountable finality}).
+        \item \textbf{Tendermint}: rotating proposer, prevote/precommit, locking, instant finality.
+        \item \textbf{HotStuff}: linear communication through QCs, responsiveness, pipelining.
+        \item \textbf{DAG BFT} separates dissemination from ordering for high throughput.
+        \item \textbf{QBFT} brings BFT finality to permissioned EVM chains, which is our deployment target.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item What evidence does a slashing contract need to punish a double vote?
+          \item Why does HotStuff need only $O(n)$ messages per phase?
+          \item What does Tendermint's \enquote{locking} prevent?
+          \item Give two reasons why PoW is unsuitable for \projectname.
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

@@ -1,0 +1,42 @@
+% ---------------------------------------------------------------------------
+% preamble.tex -- packages shared by every deck (beamer) and the handbook
+% (article + beamerarticle). Load AFTER \documentclass.
+% ---------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{textcomp}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array,multicol,makecell}
+\usepackage{pifont}
+\usepackage{xspace}
+\usepackage{csquotes}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,shapes.symbols,
+  calc,fit,backgrounds,decorations.pathreplacing,matrix,shadows}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+
+\usepackage[backend=biber,style=numeric-comp,sorting=none,maxbibnames=3,
+  minbibnames=1,giveninits=true,doi=true,url=true,isbn=false,eprint=true,
+  date=year]{biblatex}
+\addbibresource{references.bib}
+\renewcommand*{\bibfont}{\tiny}
+\setlength{\bibitemsep}{0pt}
+% compact entries on slides (the handbook keeps full entries)
+\makeatletter
+\@ifclassloaded{beamer}{%
+  \AtEveryBibitem{\clearfield{pages}\clearfield{number}\clearfield{series}%
+    \clearlist{publisher}\clearlist{location}\clearfield{doi}\clearfield{url}%
+    \clearfield{urlyear}\clearfield{note}\clearfield{edition}\clearfield{volume}}%
+  \ExecuteBibliographyOptions{maxbibnames=2,minbibnames=1}}{}
+\makeatother
+
+\input{course-info}
+\input{colors}
+\input{macros}
+\input{diagrams}

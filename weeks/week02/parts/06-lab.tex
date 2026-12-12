@@ -1,0 +1,130 @@
+% ===================== Lab 2: PBFT simulation (6) ===========================
+\weeksection{Hands-on Lab: Simulating PBFT}{Run PBFT with crashed and equivocating replicas in Python \code{asyncio}; measure latency, throughput and message cost; watch safety hold and liveness fail.}
+
+\begin{frame}[fragile]{Lab 2 overview}{\code{labs/week02/pbft_sim.py}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{labbox}{goals}
+        \begin{enumerate}\footnotesize
+          \item Read and run a working PBFT normal case (pre-prepare / prepare / commit).
+          \item Inject \textbf{crash} (silent) and \textbf{equivocating} replicas.
+          \item Observe a \textbf{view change} replacing a faulty primary.
+          \item Exceed $f$ faults and see \textbf{liveness} fail while \textbf{safety} holds.
+          \item Measure messages per request as $n$ grows.
+        \end{enumerate}
+      \end{labbox}
+      \footnotesize\textbf{Time:} about 3 hours. Only the standard library is needed.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+\begin{lstlisting}[style=sh]
+cd labs/week02
+python pbft_sim.py                       # 4 honest
+python pbft_sim.py --faulty 1 --behaviour silent
+python pbft_sim.py --faulty 1 --behaviour silent \
+                   --faulty-primary
+python pbft_sim.py --faulty 1 --behaviour equivocate \
+                   --faulty-primary
+python pbft_sim.py --faulty 2 --requests 3
+python -m pytest -q                      # 5 tests
+\end{lstlisting}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={msgBegin-msgEnd}]{\labdir/week02/pbft_sim.py}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The three phases in code}{Quorum = $2f+1$ matching votes}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.53\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={prepBegin-prepEnd}]{\labdir/week02/pbft_sim.py}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={commitBegin-commitEnd}]{\labdir/week02/pbft_sim.py}
+      \begin{itemize}\scriptsize
+        \item \code{accepted} keeps \textbf{one digest per (view, seq)}. This line defeats an equivocating primary.
+        \item The pre-prepare counts as the primary's prepare, so \enquote{$2f$ prepares + pre-prepare} becomes \code{len(...) >= quorum}.
+        \item Execution happens strictly in sequence order.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Equivocation and view change}{Byzantine primary and recovery}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={requestBegin-requestEnd}]{\labdir/week02/pbft_sim.py}
+      \begin{examplebox}{trace it}
+        \scriptsize Add a \code{print} to each handler and run with \code{--requests 1}. Draw the message sequence chart and compare it with the slide in Section 2.
+      \end{examplebox}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={viewchangeBegin-viewchangeEnd}]{\labdir/week02/pbft_sim.py}
+      \begin{attackbox}{simplified view change}
+        \scriptsize No prepared certificates are carried over. Construct a schedule where this is \emph{unsafe}: a request commits at one replica in view 0 but is re-proposed with another sequence number in view 1.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The client and the expected results}{Your numbers will differ; the trends should not}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={clientBegin-clientEnd}]{\labdir/week02/pbft_sim.py}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+# 4 honest replicas
+n=4 f=1 faulty=0 (silent) views=0 completed=20/20
+mean latency 30.4 ms | throughput 32.9 req/s | 44 msgs/req
+# one silent backup
+n=4 f=1 faulty=1 (silent) views=0 completed=20/20
+mean latency 35.5 ms | throughput 28.2 req/s | 35 msgs/req
+# silent primary -> view change
+n=4 f=1 faulty=1 (silent) views=1 completed=20/20
+mean latency 50.9 ms | throughput 19.7 req/s | 36 msgs/req
+# equivocating primary
+n=4 f=1 faulty=1 (equivocate) views=1 completed=20/20
+mean latency 47.1 ms | throughput 21.2 req/s | 45 msgs/req
+# two silent replicas: f exceeded
+  request alert-0: no f+1 matching replies (liveness lost)
+n=4 f=1 faulty=2 (silent) views=0 completed=0/3
+\end{lstlisting}
+      \scriptsize Every run also prints \code{safety OK}. Message counts include the client's request broadcast and the replies, so they exceed the 27 of the pure normal case.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Measure and report}{Turn the simulator into an experiment}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{labbox}{measure and report}
+        \begin{enumerate}\footnotesize
+          \item Plot messages/request for $n = 4, 7, 10, 13, 16$ (all honest). Fit $a n^2 + b$.
+          \item Plot latency against the network delay range (edit \code{Network(delay=...)}).
+          \item With $n=7$, how many silent replicas can you add before liveness is lost? Does this match $f=\lfloor(n-1)/3\rfloor$?
+          \item Explain why the equivocation run is still \enquote{safety OK}.
+          \item Write a one-page report with your plots and explanations.
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        BFT consensus agrees on \textbf{what was said and in which order}, not on \textbf{what is true}. Agreeing on a judgment needs extra mechanisms: evidence, diversity, reputation and verification (Weeks 5--6).
+      \end{keyidea}
+      \begin{projectbox}{deliverable}
+        \footnotesize Keep your extended simulator. Students on \SP{03} and \SP{04} use it as a baseline to compare against the Besu QBFT deployment.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Extensions}{Choose two; the first two are recommended for \SP{03} and \SP{04}}
+  \begin{labbox}{extensions}
+    \begin{enumerate}\footnotesize
+      \item \textbf{Weighted quorum}: give each replica a reputation weight and replace \code{len(votes) >= quorum} with $\sum w > \tfrac23 W$. Show that a heavy Byzantine replica is more dangerous than a light one.
+      \item \textbf{Agent verdicts}: make the payload an alert and let each replica \enquote{judge} it with a noisy classifier. PBFT can \emph{order} the verdicts, but can it decide which verdict is \emph{true}? Explain why not.
+      \item \textbf{Signatures}: sign every message with Ed25519 and make equivocation \emph{provable}: output evidence that a slashing contract could check.
+      \item \textbf{Full view change}: carry prepared certificates in \code{VIEW-CHANGE} and rebuild them in \code{NEW-VIEW}. Show that your counter-example from the earlier slide is now safe.
+      \item \textbf{HotStuff-style}: route votes through the leader, aggregate them into a quorum certificate, and measure $O(n)$ messages per phase.
+    \end{enumerate}
+  \end{labbox}
+\end{frame}

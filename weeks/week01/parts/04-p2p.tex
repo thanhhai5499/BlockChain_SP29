@@ -1,0 +1,300 @@
+% ===================== Section 4: The peer-to-peer layer (10) ===============
+\weeksection{The Peer-to-Peer Layer}{Node roles, discovery, gossip, the mempool, propagation delay, forks, confirmations and light clients.}
+
+\begin{frame}{Node roles}{Not every node does the same job}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[acnode,minimum size=0.9cm] (f1) at (0,0) {full};
+        \node[acnode,minimum size=0.9cm] (f2) at (2.2,0.6) {full};
+        \node[acagent,minimum size=0.9cm] (m1) at (1.1,1.8) {miner/\\val.};
+        \node[acnode,minimum size=0.9cm,fill=acPurple!15,draw=acPurple] (ar) at (3.4,1.9) {archive};
+        \node[acgoodnode,minimum size=0.7cm] (l1) at (-1.2,-1.2) {\tiny light};
+        \node[acgoodnode,minimum size=0.7cm] (l2) at (3.4,-0.9) {\tiny light};
+        \draw[acmsg,<->] (f1) -- (f2); \draw[acmsg,<->] (f1) -- (m1); \draw[acmsg,<->] (f2) -- (m1);
+        \draw[acmsg,<->] (f2) -- (ar); \draw[acmsg,<->] (m1) -- (ar);
+        \draw[acarrow,densely dotted] (l1) -- (f1); \draw[acarrow,densely dotted] (l2) -- (f2);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Role} & \textbf{Responsibility} \\
+        \midrule
+        Full node & Downloads and \textbf{validates everything}; relays transactions and blocks \\
+        Miner / validator & Full node that also \textbf{proposes} blocks and takes part in consensus \\
+        Archive node & Keeps \textbf{all historical states}, for explorers and analytics \\
+        Light (SPV) client & Keeps \textbf{headers only}; asks full nodes for Merkle proofs \\
+        \bottomrule
+      \end{tabularx}
+      \begin{projectbox}{node roles}
+        Agent roles map onto node roles. \emph{Validator agents} run full nodes; lightweight \emph{sensor agents} on IoT devices run light clients (\SP{01}, \SP{39}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Topology and peer discovery}{An unstructured overlay on top of the Internet}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \small
+      \begin{itemize}
+        \item Nodes form a \textbf{random overlay graph}. Each node keeps a few \emph{outbound} connections (8 by default in Bitcoin Core) and accepts more \emph{inbound} ones.
+        \item \textbf{Bootstrapping}: hard-coded DNS seeds or bootnodes return a first list of peers. After that, peers exchange address lists (\code{addr} messages).
+        \item \textbf{Ethereum} uses a Kademlia-like DHT (\code{discv5}) to find peers. Node IDs are public keys, so sessions are authenticated and encrypted (RLPx).
+        \item Permissioned chains (Fabric, Besu-QBFT) use \textbf{static peer lists} and \textbf{mutual TLS} between known nodes.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{attackbox}{eclipse attack}
+        \footnotesize If an attacker controls \emph{all} of a victim's peer slots, the victim sees only the attacker's view of the chain. It can then be fed a fake chain or double-spent \cite{heilman2015eclipse}.\par
+        Mitigations: diverse outbound peers, anchor connections, restricting how many peers share an IP prefix.
+      \end{attackbox}
+      \begin{keyidea}
+        Consensus assumes messages \emph{eventually} arrive. The P2P layer is what makes that assumption true, or false.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Gossip: how information spreads}{Epidemic broadcast}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.85]
+        \foreach \i/\x/\y/\c in {0/0/0/acTeal,1/1.3/0.8/acTeal,2/1.3/-0.8/acTeal,3/2.6/1.4/acAmber,4/2.6/0.2/acAmber,5/2.6/-1.2/acAmber,6/3.9/0.9/acGray,7/3.9/-0.5/acGray}{
+          \node[circle,draw=\c,fill=\c!20,minimum size=0.55cm,font=\tiny] (n\i) at (\x,\y) {\i};}
+        \foreach \a/\b in {0/1,0/2}{\draw[acflow] (n\a) -- (n\b);}
+        \foreach \a/\b in {1/3,1/4,2/5}{\draw[acflow,draw=acAmber] (n\a) -- (n\b);}
+        \foreach \a/\b in {3/6,4/7,5/7}{\draw[acarrow,densely dashed] (n\a) -- (n\b);}
+        \node[aclabel] at (0.65,-1.8) {round 1};
+        \node[aclabel] at (1.95,-1.8) {round 2};
+        \node[aclabel] at (3.25,-1.8) {round 3};
+      \end{tikzpicture}
+      \par\scriptsize Each informed node forwards to its peers. Coverage grows exponentially, in about $O(\log n)$ rounds.
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \small
+      \textbf{Bitcoin's relay protocol}
+      \begin{enumerate}\footnotesize
+        \item A node announces \code{inv(txid / block hash)} to its peers.
+        \item A peer that lacks the item replies \code{getdata}.
+        \item The node sends the full \code{tx} or \code{block}.
+        \item The receiver \textbf{validates it first} and only then relays it.
+      \end{enumerate}
+      \begin{keyidea}
+        Validate-before-relay stops invalid data from flooding the network: every node acts as a firewall for its peers.
+      \end{keyidea}
+      \begin{projectbox}{alert gossip}
+        Agent alerts spread the same way. Agent-to-agent messaging (\SP{12}) needs gossip, de-duplication by hash, and rate limiting.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The mempool}{Where transactions wait for a block}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}
+        \item Every full node keeps its own \term{mempool}: valid, not-yet-confirmed transactions. Different nodes' mempools \textbf{differ slightly}.
+        \item Block producers usually choose transactions by \textbf{fee per byte / per gas}, a simple auction.
+        \item Policy rules: minimum relay fee, size limits, eviction when full, replace-by-fee.
+        \item A transaction can stay pending for a long time, or be dropped, if its fee is too low.
+      \end{itemize}
+      \begin{attackbox}{front-running}
+        \footnotesize The mempool is \emph{public}. Others see your pending transaction and can pay more to get ahead of it (MEV, Week~2 \cite{daian2020flashboys}).
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[draw=acNavy,fill=acLight,minimum width=3.6cm,minimum height=3.2cm,rounded corners] (mp) at (0,0) {};
+        \node[font=\scriptsize\bfseries,text=acNavy] at (0,1.35) {mempool};
+        \foreach \y/\f/\c in {0.85/{50 sat/vB}/acGreen,0.35/{32 sat/vB}/acGreen,-0.15/{12 sat/vB}/acAmber,-0.65/{3 sat/vB}/acRed,-1.15/{1 sat/vB}/acRed}{
+          \node[draw=\c,fill=\c!15,minimum width=2.8cm,minimum height=0.38cm,font=\tiny] at (0,\y) {tx \quad fee \f};}
+        \node[acblockhl,minimum width=1.5cm] (blk) at (3.0,0.6) {next\\block};
+        \draw[acflow] (1.45,0.6) -- (blk);
+        \node[aclabel,text width=2.0cm] at (3.0,-0.8) {highest fees first, until the block is full};
+      \end{tikzpicture}
+      \begin{projectbox}{priority}
+        Should a critical alert outbid routine telemetry? \SP{13} designs \emph{priority lanes} for security transactions instead of a pure fee auction.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Block propagation and latency}{Why the network is never perfectly in sync}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}
+        \item Propagation time grows with \textbf{block size} and \textbf{number of hops}. Each hop validates the block before relaying it.
+        \item Measurements on Bitcoin in 2013 found a \textbf{median of about 6.5\,s} for a block to reach a node, with a long tail \cite{decker2013propagation}.
+        \item Meanwhile, another miner may find a competing block, and a \textbf{fork} appears.
+        \item Countermeasures: \emph{compact blocks} (send only short tx ids, since peers already hold most transactions), relay networks, and smaller or faster blocks.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{definitionbox}{stale-block rate}
+        The fraction of mined blocks that do not end up on the main chain. It rises as the ratio $\dfrac{\text{propagation delay}}{\text{block interval}}$ rises \cite{gervais2016security}.
+      \end{definitionbox}
+      \begin{keyidea}
+        This is the root of the scalability trade-off. Bigger or faster blocks mean more forks, which wastes honest work and gives attackers a relative advantage.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Forks}{Temporary forks, chain selection, and protocol upgrades}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.45cm]
+        \node[acblock,minimum width=1.1cm,minimum height=0.7cm] (a) {40};
+        \node[acblock,minimum width=1.1cm,minimum height=0.7cm,right=of a] (b) {41};
+        \node[acblockhl,minimum width=1.1cm,minimum height=0.7cm,right=of b,yshift=0.55cm] (c1) {42a};
+        \node[acblock,minimum width=1.1cm,minimum height=0.7cm,right=of b,yshift=-0.55cm,draw=acGray,fill=acGray!10] (c2) {42b};
+        \node[acblockhl,minimum width=1.1cm,minimum height=0.7cm,right=of c1] (d1) {43};
+        \draw[acflow] (b) -- (a); \draw[acflow] (c1) -- (b); \draw[acarrow] (c2) -- (b); \draw[acflow] (d1) -- (c1);
+        \node[aclabel,right=0.2cm of c2] {stale (orphaned)};
+      \end{tikzpicture}
+      \par\scriptsize Two miners found block 42 almost simultaneously. Once 43 extends 42a, every node switches to that branch.
+      \begin{definitionbox}{fork-choice rule}
+        The rule a node uses to choose among competing branches. Bitcoin: the chain with the most \textbf{cumulative work}. Ethereum PoS: LMD-GHOST plus finality checkpoints.
+      \end{definitionbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \textbf{Protocol forks (upgrades)}
+      \begin{itemize}
+        \item \term{Soft fork}: the rules become \emph{stricter}; old nodes still accept new blocks (\eg SegWit, Taproot).
+        \item \term{Hard fork}: the rules become \emph{looser or different}; old nodes reject new blocks and must upgrade, otherwise the chain splits (\eg Ethereum/Ethereum Classic in 2016).
+      \end{itemize}
+      \begin{projectbox}{governance}
+        Who decides when the agent chain's rules change? Upgrades of the agents' policies and contracts are a \emph{governance} problem, covered in Week~6 and \SP{36}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Confirmations and probabilistic finality}{How long should you wait?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \small
+      A transaction with $z$ blocks on top of it can be reversed only if an attacker with hash share $q$ \textbf{catches up} from $z$ blocks behind. Nakamoto's analysis \cite{nakamoto2008bitcoin}:
+      \par\medskip
+      \footnotesize
+      \renewcommand{\arraystretch}{1.1}
+      \begin{tabular}{@{}c c c@{}}
+        \toprule
+        $z$ & $q=0.10$ & $q=0.30$ \\
+        \midrule
+        0 & 1.0000 & 1.0000 \\
+        1 & 0.2046 & 0.6277 \\
+        2 & 0.0510 & 0.4457 \\
+        5 & 0.0009 & 0.1774 \\
+        6 & 0.0002 & 0.1321 \\
+        10 & $1.2\times10^{-6}$ & 0.0417 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{keyidea}
+        Bitcoin finality is \textbf{probabilistic}: the risk of reversal shrinks exponentially with $z$ but never reaches zero. The common rule of thumb is \textbf{6 confirmations} ($\approx$1 hour).
+      \end{keyidea}
+      \footnotesize
+      Blocks needed for a reversal risk below 0.1\%: $q=0.10\Rightarrow z=5$; $q=0.25\Rightarrow z=15$; $q=0.40\Rightarrow z=89$.
+      \begin{projectbox}{latency budget}
+        A firewall rule cannot wait an hour. \projectname{} needs \textbf{deterministic, fast finality}, which is why it uses BFT consensus (Week~2, \SP{01}, \SP{03}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Light clients and SPV}{Verifying without downloading everything}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \foreach \i in {0,1,2,3}{\node[acbox,fill=acLight,minimum width=1.0cm,font=\tiny] (h\i) at (\i*1.3,0) {hdr \i};}
+        \foreach \i/\j in {1/0,2/1,3/2}{\draw[acarrow] (h\i) -- (h\j);}
+        \node[acbox,fill=acTeal!12,below=0.7cm of h2,text width=2.3cm,font=\tiny] (p) {Merkle proof\\for tx $t$ in block 2};
+        \node[acgoodnode,minimum size=0.9cm] (lc) at (-0.4,-1.6) {\tiny light\\client};
+        \node[acnode,minimum size=0.9cm] (fn) at (4.6,-1.6) {\tiny full\\node};
+        \draw[acmsg] (fn) -- (p); \draw[acmsg] (p) -- (lc);
+        \draw[acarrow,densely dotted] (p) -- (h2);
+      \end{tikzpicture}
+      \par\scriptsize A light client stores 80-byte headers (about 4\,MB per 50\,000 blocks) and checks Merkle proofs against them.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \textbf{Simplified Payment Verification} (Nakamoto \S8):
+      \begin{enumerate}\footnotesize
+        \item Download and check the header chain (PoW, links).
+        \item Ask a full node for the Merkle proof of transaction $t$.
+        \item Check the proof against the header's Merkle root.
+      \end{enumerate}
+      \begin{attackbox}{SPV limits}
+        \footnotesize A light client can verify \emph{inclusion} but cannot prove that something is \emph{absent}. It also trusts that the majority of work or stake is honest. Fraud and data-availability proofs strengthen it (Week~4 \cite{albassam2018fraud}).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Network-level threats}{A preview of Week 2}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Threat} & \textbf{What the attacker does} & \textbf{Typical mitigation} \\
+    \midrule
+    Sybil \cite{douceur2002sybil} & Creates many fake identities to gain influence & Weight by a scarce resource: work, stake, or vetted credentials \\
+    Eclipse \cite{heilman2015eclipse} & Monopolises a victim's connections & Peer diversity, anchors, inbound/outbound limits \\
+    Network partition / BGP hijack & Splits the network into groups that cannot talk & Multi-homing, monitoring, BFT protocols that halt safely \\
+    DoS / spam & Floods transactions or connections & Fees, rate limits, proof-of-work on requests \\
+    Timing / deanonymisation & Links transactions to IP addresses & Dandelion++, Tor, mixing relays \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        The P2P layer is part of the \textbf{attack surface}. In our capstone, attackers target the agent chain itself, not only the protected network.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP33 / SP37}
+        The red-team agent (\SP{33}) simulates eclipse and DoS attacks against the agent network inside the testbed (\SP{37}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{The peer-to-peer layer}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Nodes play different roles: full, validator, archive, light.
+        \item Data spreads by \textbf{gossip} with \textbf{validate-before-relay}.
+        \item Each node has its own \textbf{mempool}; producers choose transactions mostly by fee.
+        \item Propagation delay causes \textbf{forks}; a \textbf{fork-choice rule} resolves them.
+        \item Nakamoto finality is \textbf{probabilistic}; light clients rely on headers and Merkle proofs.
+        \item The network layer is an \textbf{attack surface} (Sybil, eclipse, partition, DoS).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why must a node validate a block \emph{before} relaying it?
+          \item Explain why larger blocks increase the stale-block rate.
+          \item What can a light client \emph{not} verify on its own?
+          \item An attacker holds 25\% of hash power. How many confirmations keep the reversal risk below 0.1\%?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

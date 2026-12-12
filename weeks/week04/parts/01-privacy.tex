@@ -1,0 +1,252 @@
+% ===================== Section 1: Privacy on transparent ledgers (10) =======
+\weeksection{Privacy on Transparent Ledgers}{Pseudonymity and deanonymisation, data classification, GDPR, off-chain storage, IPFS, encryption and privacy-preserving ledgers.}
+
+\begin{frame}{Transparency versus confidentiality}{A built-in tension}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      A blockchain is secure \emph{because} every validator sees and re-executes every transaction. Consequences:
+      \begin{itemize}\footnotesize
+        \item every byte on-chain is \textbf{replicated} to every node, forever;
+        \item \textbf{private} variables are readable (Week~3);
+        \item metadata (who talks to whom, when, how often) leaks even when the payload is encrypted;
+        \item what is public today stays public tomorrow, even after encryption schemes break.
+      \end{itemize}
+      \begin{attackbox}{harvest now, decrypt later}
+        \footnotesize Encrypted data published on-chain can be stored by adversaries and decrypted years later (\eg by quantum computers). Long-lived sensitive data should \textbf{not} be on-chain at all, not even encrypted.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \draw[acNavy,line width=1pt,-{Stealth}] (0,0) -- (4.5,0) node[below,font=\tiny] {confidentiality};
+        \draw[acNavy,line width=1pt,-{Stealth}] (0,0) -- (0,3.2) node[left,font=\tiny,align=right] {public\\verifiability};
+        \fill[acTeal] (0.5,2.8) circle (2.5pt) node[right,font=\tiny] {public chain};
+        \fill[acGray] (3.9,0.4) circle (2.5pt) node[above,font=\tiny] {private DB};
+        \fill[acAmber] (3.5,2.5) circle (2.5pt) node[below,font=\tiny,align=center] {ZK / PET-enabled\\ledger (goal)};
+        \draw[acflow,densely dashed] (0.6,2.7) -- (3.4,2.5);
+      \end{tikzpicture}
+      \begin{keyidea}
+        Privacy-enhancing technologies (PETs) move us toward the top-right corner: verifiable \emph{and} confidential.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Pseudonymity is not anonymity}{How addresses get linked to people and organisations}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{Deanonymisation techniques} \cite{conti2018survey}
+      \begin{itemize}\footnotesize
+        \item \textbf{Common-input heuristic}: inputs spent together in one transaction usually belong to one owner.
+        \item \textbf{Change-address heuristics}: one output is \enquote{change} back to the sender.
+        \item \textbf{Off-chain linking}: exchanges (KYC), forum posts, public donation addresses.
+        \item \textbf{Network layer}: the first node to relay a transaction is likely its origin (IP address).
+        \item \textbf{Timing and amounts}: patterns identify habits.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \foreach \i/\x/\y in {1/0/0,2/0.9/0.5,3/0.9/-0.5,4/1.9/0}{\node[acnode,minimum size=0.5cm] (a\i) at (\x,\y) {\tiny a\i};}
+        \draw[acarrow] (a1) -- (a2); \draw[acarrow] (a1) -- (a3); \draw[acarrow] (a2) -- (a4); \draw[acarrow] (a3) -- (a4);
+        \node[acbox,fill=acRed!10,draw=acRed,right=0.6cm of a4,font=\tiny] (e) {exchange KYC:\\\enquote{Hospital A}};
+        \draw[acbadmsg] (a4) -- (e);
+        \draw[acRed,rounded corners,densely dotted] (-0.4,-0.9) rectangle (2.3,0.9);
+        \node[font=\tiny,text=acRed] at (1.0,-1.1) {one cluster = one owner};
+      \end{tikzpicture}
+      \begin{projectbox}{agent metadata}
+        \footnotesize Even with encrypted payloads, the \emph{pattern} of alerts reveals which organisation is under attack and when, which is valuable intelligence for an attacker. Consider batching, mixing and delays (\SP{30}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What may go on-chain?}{A data classification for the agent consortium}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X X@{}}
+    \toprule
+    \textbf{Class} & \textbf{Examples} & \textbf{On-chain} & \textbf{Off-chain} \\
+    \midrule
+    Public & Public IoCs (known-bad IPs), agent DIDs, contract rules & Plaintext & -- \\
+    Internal & Alert metadata, severity, verdicts, votes & Plaintext or pseudonymised & Details \\
+    Confidential & Internal IP plans, logs, packet captures & \textbf{Hash/commitment only} & Encrypted, access-controlled \\
+    Restricted & Personal data, patient data, credentials, keys & \textbf{Nothing} (not even a plain hash) & Encrypted at source; ideally never leaves the organisation \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{hashes can leak}
+        \footnotesize A hash of a low-entropy value (a phone number, an internal IP) can be brute-forced. Use \textbf{salted} commitments, as in the lab.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{policy as code}
+        \footnotesize \SP{27} turns this table into an \textbf{attribute-based access-control} contract. \SP{30} redacts personal data \emph{before} anything is shared.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{GDPR and immutable ledgers}{Legal constraints on design \cite{gdpr2016}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Relevant principles of the EU GDPR}
+      \begin{itemize}\footnotesize
+        \item \textbf{Data minimisation} (Art.~5): collect only what is necessary.
+        \item \textbf{Right to erasure} (Art.~17): data subjects may demand deletion.
+        \item \textbf{Data protection by design} (Art.~25).
+        \item \textbf{Controllers} must be identifiable and accountable; this is hard when \enquote{everyone} runs the ledger.
+        \item Pseudonymised data, \emph{including hashes of personal data}, is still personal data.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{design patterns that help}
+        \footnotesize
+        \begin{enumerate}
+          \item Keep personal data \textbf{off-chain}; store only salted commitments or pointers.
+          \item \textbf{Crypto-shredding}: encrypt off-chain data and delete the key to \enquote{erase} it.
+          \item \textbf{Permissioned} chains with defined controllers and agreements between them.
+          \item Prefer \textbf{aggregates} with differential privacy (Section~3).
+        \end{enumerate}
+      \end{examplebox}
+      \begin{notebox}{Not legal advice}
+        \footnotesize Regulation differs by jurisdiction and changes over time. Consult your organisation's data-protection officer for real deployments.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{On-chain anchoring, off-chain storage}{The standard architecture}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.5cm]
+        \node[acagent] (a) {agent};
+        \node[acbox,right=0.7cm of a,fill=acLight,text width=1.9cm] (enc) {encrypt evidence\\$E = \mathrm{Enc}_k(\text{pcap})$};
+        \node[acdb,right=0.7cm of enc] (st) {store\\(IPFS/S3)};
+        \node[acblockhl,below=0.9cm of enc,minimum width=3.6cm,text width=3.4cm] (ch) {\scriptsize on-chain: $H(E)$, CID, policy id, timestamp, agent signature};
+        \draw[acarrow] (a) -- (enc); \draw[acarrow] (enc) -- (st);
+        \draw[acflow] (enc) -- (ch);
+        \node[acnode,below=0.9cm of st,minimum size=0.8cm] (v) {\tiny verifier};
+        \draw[acmsg] (st) -- node[aclabel,right]{fetch $E$} (v); \draw[acmsg] (ch) -- (v);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{enumerate}
+        \item Encrypt the evidence with a fresh key $k$.
+        \item Store the ciphertext off-chain.
+        \item Anchor $H(E)$ and the location on-chain, signed by the agent.
+        \item Share $k$ only with authorised parties (wrapped with their public keys, or by threshold decryption).
+        \item A verifier fetches $E$, checks $H(E)$ against the chain, and decrypts it if authorised.
+      \end{enumerate}
+      \begin{keyidea}
+        The chain guarantees \textbf{integrity and time}; storage provides \textbf{availability}; encryption provides \textbf{confidentiality}.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Content addressing and IPFS}{Data named by its hash \cite{benet2014ipfs}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item A \textbf{content identifier} (CID) is a multihash of the content: \code{bafy...}. The same content always has the same CID.
+        \item Large files are split into blocks linked in a Merkle DAG, so each block can be verified.
+        \item Peers find providers through a DHT and fetch blocks from anyone.
+        \item Data persists only while someone \textbf{pins} it. IPFS gives integrity, not guaranteed storage.
+      \end{itemize}
+      \begin{attackbox}{IPFS is public}
+        \footnotesize Anyone who knows a CID can fetch the content. Encrypt before adding anything sensitive.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[level distance=0.9cm,
+          every node/.style={acbox,font=\tiny},
+          level 1/.style={sibling distance=1.6cm}]
+        \node[fill=acTeal!20,draw=acTeal] {CID root}
+          child {node {block 1}}
+          child {node {block 2}}
+          child {node {block 3}};
+      \end{tikzpicture}
+      \begin{projectbox}{SP05}
+        \footnotesize The evidence store: content-addressed, encrypted, pinned by at least $k$ organisations, and anchored in \code{EvidenceAnchor} with periodic Merkle roots.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Encryption and key management}{Who can decrypt, and how do you change that later?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Envelope encryption}: encrypt data with a random symmetric key $k$, then encrypt $k$ for each recipient's public key.
+        \item \textbf{Threshold encryption}: $k$ can be recovered only by $t$ of $n$ key holders (\eg 3 of 5 organisations), so no single party can decrypt.
+        \item \textbf{Proxy re-encryption}: re-target a ciphertext to a new recipient without decrypting it.
+        \item \textbf{Personal data stores}: Zyskind \etal{} showed how a ledger can manage access permissions while data stays off-chain \cite{zyskind2015decentralizing}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        Encryption moves the problem from \emph{protecting data} to \emph{protecting keys}. The ledger is very good at recording \textbf{who was granted which key, when}.
+      \end{keyidea}
+      \begin{projectbox}{forensics escrow}
+        \footnotesize Raw packet captures are encrypted under a 3-of-5 threshold key held by auditor agents of different organisations. They can be decrypted only for a governance-approved investigation (\SP{27}, \SP{34}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Privacy-preserving ledgers}{Approaches used in practice}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{System} & \textbf{Technique} & \textbf{Hides} \\
+    \midrule
+    Zcash \cite{bensasson2014zerocash} & zk-SNARK-shielded transactions & Sender, receiver and amount, while still proving validity \\
+    Monero & Ring signatures, stealth addresses, confidential amounts & Which input was spent, the receiver, the amount \\
+    Hawk \cite{kosba2016hawk} & ZK + a semi-trusted manager for private contracts & Contract inputs and balances \\
+    Hyperledger Fabric & Channels, private data collections & Data from non-member organisations \\
+    Rollups with ZK & Validity proofs over private state (\eg Aztec-style) & Contract state and logic \\
+    TEE-based chains & Execution inside enclaves & State, from the node operators \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    Two families: \textbf{cryptographic} (ZK, MPC, HE: trust maths, pay in computation) and \textbf{hardware/organisational} (TEEs, channels: trust vendors or members, cheap). Real systems often combine both.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Privacy on transparent ledgers}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Everything on-chain is replicated, permanent and readable; metadata leaks too.
+        \item Pseudonyms are linkable through graph analysis, off-chain data and the network layer.
+        \item Classify data; put \textbf{commitments}, not content, on-chain; never put restricted data there.
+        \item GDPR: minimisation, erasure (crypto-shredding), accountable controllers.
+        \item Anchor on-chain, store encrypted off-chain (IPFS), manage keys carefully.
+        \item Privacy ledgers use ZK, ring signatures, channels or TEEs.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why is $H(\text{internal IP})$ not a safe commitment?
+          \item How does crypto-shredding satisfy erasure on an immutable chain?
+          \item What does IPFS guarantee, and what does it not?
+          \item Which metadata could reveal that one organisation is under attack?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

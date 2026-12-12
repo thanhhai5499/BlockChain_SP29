@@ -1,0 +1,147 @@
+% ===================== Wrap-up: project link, quiz, summary, refs (7) =======
+\section{Wrap-up}
+
+\begin{frame}{This week in the capstone}{Which sub-projects build on Week 1, plus a design exercise}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Sub-project} & \textbf{Week 1 concept it relies on} \\
+        \midrule
+        \SP{01} Permissioned EVM network & Blocks, headers, node roles, P2P \\
+        \SP{02} Agent chain SDK & Keys, addresses, signed transactions \\
+        \SP{05} Evidence anchoring & Hashes, Merkle roots and proofs \\
+        \SP{26} Data integrity monitor & Hash chains, tamper-evidence \\
+        \SP{34} On-chain audit trail & Append-only log, Merkle proofs \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{projectbox}{design exercise (30 min)}
+        \footnotesize Design a \textbf{SecurityAlert transaction} for \projectname:
+        \begin{enumerate}
+          \item List its fields (who, what, when, severity, evidence).
+          \item Decide which fields go \textbf{on-chain} and which go \textbf{off-chain} (hash only), and justify each choice by size, privacy and verifiability.
+          \item What prevents an agent from \emph{replaying} an old alert? From \emph{denying} it sent an alert?
+          \item Estimate bytes per alert and alerts per minute for 40 agents. Would Bitcoin's throughput suffice?
+        \end{enumerate}
+        Keep your answer: you will refine it in Weeks 3 and 6.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Self-check quiz}{Answer before looking at the appendix}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \item Which hash-function property is required for PoW, and which for Merkle-tree security? Explain the difference.
+        \item A Merkle tree has 1\,000 leaves. How many hashes are in an inclusion proof? How many would a \enquote{proof} need without a Merkle tree (hash of the full list)?
+        \item Give two reasons why a Bitcoin full node \emph{validates before relaying}.
+        \item In the account model, transaction \code{nonce = 5} arrives but the account's nonce is 3. What does a node do, and why?
+        \item Explain, in terms of hash links, why changing a transaction in block 100 also requires changing block 101.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \setcounter{enumi}{5}
+        \item An attacker controls 10\% of hash power. Using Nakamoto's table, how many confirmations make reversal less than 0.1\% likely?
+        \item Give one advantage of the UTXO model and one of the account model for a security-alert ledger.
+        \item Why is ECDSA nonce reuse catastrophic, and which scheme avoids it by design?
+        \item Classify each as soft or hard fork: (a) reduce the maximum block size; (b) add a new opcode that old nodes would reject.
+        \item Use the decision procedure: five hospitals want a shared, auditable consent log, and no hospital trusts the others to run it. What type of blockchain, if any?
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Summary}{Key takeaways of Week 1}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{Blockchain = cryptography + replication + consensus + incentives.}
+      \end{keyidea}
+      \begin{itemize}\footnotesize
+        \item \textbf{Hashes} fingerprint data; \textbf{hash links} make history tamper-evident.
+        \item \textbf{Merkle trees} commit to many items with one root and $O(\log n)$ proofs.
+        \item \textbf{Signatures} authorise transactions and make every actor accountable.
+        \item Blocks = header (commitments) + body (transactions).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\footnotesize
+        \item State is modelled as \textbf{UTXOs} or \textbf{accounts}.
+        \item The \textbf{P2P layer} gossips, validates and relays; latency causes forks.
+        \item \textbf{Nakamoto PoW} gives probabilistic finality under an honest majority.
+        \item Use a blockchain only for \textbf{multi-party}, \textbf{no-TTP} and \textbf{verifiability} needs.
+        \item Every concept maps onto \projectname{}: agents are nodes and alerts are transactions.
+      \end{itemize}
+      \begin{notebox}{Next week}
+        Consensus and distributed trust: how nodes agree when some are faulty or malicious.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Further reading}{Prioritised for self-study}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Must read}
+      \begin{itemize}\footnotesize
+        \item Nakamoto, \emph{Bitcoin: A Peer-to-Peer Electronic Cash System} (9 pages) \cite{nakamoto2008bitcoin}.
+        \item Narayanan \etal, \emph{Bitcoin and Cryptocurrency Technologies}, Ch.~1--3 \cite{narayanan2016bitcoin}.
+        \item W\"ust \& Gervais, \emph{Do You Need a Blockchain?} \cite{wust2018need}.
+      \end{itemize}
+      \textbf{\small Recommended}
+      \begin{itemize}\footnotesize
+        \item Antonopoulos, \emph{Mastering Bitcoin}, Ch.~4--10 \cite{antonopoulos2017bitcoin}.
+        \item Zheng \etal, \emph{An Overview of Blockchain Technology} \cite{zheng2017overview}.
+        \item Conti \etal, \emph{Security and Privacy Issues of Bitcoin} \cite{conti2018survey}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Going deeper}
+      \begin{itemize}\footnotesize
+        \item Garay, Kiayias, Leonardos, \emph{The Bitcoin Backbone Protocol} \cite{garay2015backbone}.
+        \item Decker \& Wattenhofer, \emph{Information Propagation in the Bitcoin Network} \cite{decker2013propagation}.
+        \item Croman \etal, \emph{On Scaling Decentralized Blockchains} \cite{croman2016scaling}.
+      \end{itemize}
+      \textbf{\small Security applications}
+      \begin{itemize}\footnotesize
+        \item Meng \etal, \emph{When Intrusion Detection Meets Blockchain Technology} \cite{meng2018intrusion}.
+        \item Alexopoulos \etal, \emph{Blockchain-Based Collaborative IDS} \cite{alexopoulos2017towards}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+  \printbibliography[heading=none]
+\end{frame}
+
+\begin{frame}{Appendix: quiz answers}{Check your reasoning, not just the result}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}
+        \item PoW: \emph{puzzle-friendliness}, so no shortcut beats brute force. Merkle: \emph{collision resistance}, so no two different leaf sets share a root.
+        \item $\lceil\log_2 1000\rceil = 10$ hashes. Without a tree you would have to send all 1\,000 items (or their hashes).
+        \item (i) Invalid data must not consume the network's bandwidth (DoS). (ii) A node is responsible for what it relays; peers may ban a node that relays junk.
+        \item It keeps the transaction aside or rejects it until nonces 3 and 4 have been processed. Nonces enforce order and stop replays.
+        \item Block 101 stores $H(\text{header}_{100})$. The header contains the Merkle root, which changes when any transaction changes.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}\setcounter{enumi}{5}
+        \item $z = 5$ ($P\approx0.0009$).
+        \item UTXO: parallel validation, and each alert can be spent or acknowledged exactly once. Account: persistent per-agent state (reputation, stake), which smart contracts can work with.
+        \item With two signatures sharing nonce $k$, anyone can solve for $k$ and then for $sk$. EdDSA derives the nonce deterministically from $sk$ and $m$.
+        \item (a) Soft fork (the rule becomes stricter). (b) Hard fork (old nodes reject the new blocks).
+        \item Shared state, several writers, no trusted third party, known and partly trusted writers $\Rightarrow$ a \textbf{permissioned (consortium)} blockchain, or a simpler signed shared log if a neutral operator is acceptable.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}

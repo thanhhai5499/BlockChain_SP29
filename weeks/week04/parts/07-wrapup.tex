@@ -1,0 +1,150 @@
+% ===================== Wrap-up (6) ==========================================
+\section{Wrap-up}
+
+\begin{frame}{This week in the capstone}{Which sub-projects build on Week 4, plus a design exercise}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Sub-project} & \textbf{Week 4 concept it relies on} \\
+        \midrule
+        \SP{05} Evidence anchoring & Off-chain storage, IPFS, DA \\
+        \SP{06} Agent DIDs & DIDs, key rotation \\
+        \SP{07} Capability credentials & VCs, status lists \\
+        \SP{10} Admission + attestation & TEEs, remote attestation \\
+        \SP{15} Verifiable inference & zkML, opML, TEEs \\
+        \SP{27} ABAC policy contract & Data classification \\
+        \SP{28} ZK evidence sharing & SNARKs, Circom \\
+        \SP{29} Federated learning & FL, poisoning defences \\
+        \SP{30} PII redaction / DLP & GDPR, DP, MPC \\
+        \SP{39} Scaling & Rollups, committees \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{projectbox}{design exercise (45 min)}
+        \footnotesize The hospital agent must report ransomware beaconing to the consortium:
+        \begin{enumerate}
+          \item List every data item involved and classify it (public, internal, confidential, restricted).
+          \item Decide for each: on-chain, off-chain encrypted, ZK-proven, or never shared.
+          \item Which credential claims must the agent present, and to whom?
+          \item How would a DP aggregate help the consortium see the campaign's spread?
+        \end{enumerate}
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Self-check quiz}{Answer before looking at the appendix}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \item Give two ways pseudonymous blockchain addresses are deanonymised.
+        \item Why should personal data not be stored on-chain, even encrypted?
+        \item State the three properties of a zero-knowledge proof.
+        \item What does Fiat-Shamir replace, and with what?
+        \item Compare SNARKs and STARKs on setup and proof size.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}\footnotesize
+        \setcounter{enumi}{5}
+        \item What does an attestation quote bind together?
+        \item Name one attack on federated learning and one defence.
+        \item What is the role of the blockchain in the SSI triangle?
+        \item Why do salted Merkle claims enable selective disclosure but not unlinkability?
+        \item Why do optimistic rollups need a challenge period, and ZK rollups not?
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Summary}{Key takeaways of Week 4}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \textbf{Verify without revealing; identify without centralising; scale without trusting more than necessary.}
+      \end{keyidea}
+      \begin{itemize}\footnotesize
+        \item Ledgers are transparent: classify data and keep commitments on-chain, content off-chain.
+        \item ZK proofs verify statements about secret data; SNARKs and STARKs make them practical.
+        \item MPC, HE, DP, TEEs and FL protect data in different phases, under different trust assumptions.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\footnotesize
+        \item DIDs + VCs give agents verifiable, revocable, accountable identities.
+        \item Attestation binds keys to code and model hashes.
+        \item Scaling: channels, rollups (fraud or validity proofs), data availability, sharding and committees.
+        \item This completes the blockchain toolbox. From now on, the agents take centre stage.
+      \end{itemize}
+      \begin{notebox}{Next week}
+        LLM agents and multi-agent systems: how agents reason, act and fail, and how they are attacked.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Further reading}{Prioritised for self-study}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Must read}
+      \begin{itemize}\footnotesize
+        \item W3C, \emph{Decentralized Identifiers v1.0} \cite{w3c2022did} and \emph{Verifiable Credentials} \cite{w3c2022vc} (introductions and examples).
+        \item Ben-Sasson \etal, \emph{Zerocash} \cite{bensasson2014zerocash}, Sections 1--3.
+        \item Dwork \etal, \emph{Calibrating Noise to Sensitivity} \cite{dwork2006calibrating}, Sections 1--2.
+      \end{itemize}
+      \textbf{\small Recommended}
+      \begin{itemize}\footnotesize
+        \item Goldwasser, Micali, Rackoff \cite{goldwasser1989knowledge}; Groth \cite{groth2016size}.
+        \item Costan \& Devadas, \emph{Intel SGX Explained} \cite{costan2016sgx}, Ch.~1--3.
+        \item McMahan \etal, \emph{FedAvg} \cite{mcmahan2017communication}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Going deeper}
+      \begin{itemize}\footnotesize
+        \item Ben-Sasson \etal, \emph{STARKs} \cite{bensasson2018stark}.
+        \item Yao \cite{yao1982protocols}; Gentry \cite{gentry2009fhe}.
+        \item Al-Bassam \etal, \emph{Fraud and Data Availability Proofs} \cite{albassam2018fraud}.
+        \item Luu \etal, \emph{Sharding} \cite{luu2016sharding}; Kalodner \etal, \emph{Arbitrum} \cite{kalodner2018arbitrum}.
+      \end{itemize}
+      \textbf{\small Privacy \& blockchain}
+      \begin{itemize}\footnotesize
+        \item Zyskind \etal, \emph{Decentralizing Privacy} \cite{zyskind2015decentralizing}; Kosba \etal, \emph{Hawk} \cite{kosba2016hawk}.
+        \item Benet, \emph{IPFS} \cite{benet2014ipfs}; GDPR text \cite{gdpr2016}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[allowframebreaks]{References}
+  \printbibliography[heading=none]
+\end{frame}
+
+\begin{frame}{Appendix: quiz answers}{Check your reasoning, not just the result}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}
+        \item Common-input clustering; change-address heuristics; KYC at exchanges; IP addresses observed at the network layer; timing patterns.
+        \item It is replicated to every node forever: it cannot be erased (GDPR Art.~17), and encryption may be broken later (harvest now, decrypt later).
+        \item Completeness, soundness and zero-knowledge.
+        \item The verifier's random challenge, with a hash of the transcript (random oracle). The proof becomes non-interactive.
+        \item SNARKs: trusted or universal setup, tiny proofs. STARKs: transparent (hash-based), much larger proofs.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \scriptsize
+      \begin{enumerate}\setcounter{enumi}{5}
+        \item The measured code (and configuration such as the model hash) with a public key generated inside the enclave, signed by the CPU vendor's attestation key.
+        \item Model poisoning or backdoors; defences include robust aggregation (Krum, trimmed mean), norm clipping, DP and anomaly detection on updates.
+        \item The verifiable data registry: DIDs and keys, schemas, issuer lists and revocation status, all tamper-evident and time-stamped.
+        \item Each verifier sees the same root, signature and DID, so presentations are linkable. Unlinkability needs fresh randomised proofs (BBS or ZK).
+        \item Optimistic rollups accept state roots unless someone proves fraud, which needs time. ZK rollups prove correctness up front.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}

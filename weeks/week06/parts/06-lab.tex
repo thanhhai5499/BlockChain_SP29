@@ -1,0 +1,120 @@
+% ===================== Lab 6: mini AgentChain-Sec (7) =======================
+\weeksection{Hands-on Lab: A Mini AgentChain}{Five agents from four organisations, commit-reveal reputation-weighted consensus, a response playbook and a compromised analyst, end to end on an EVM.}
+
+\begin{frame}[fragile]{Lab 6 overview}{\code{labs/week06}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabularx}{\linewidth}{@{}l l X@{}}
+        \toprule
+        \textbf{Agent} & \textbf{Org} & \textbf{Behaviour} \\
+        \midrule
+        sentinel-1 & ISP & flags scans and high volume in \code{flows.csv} \\
+        rule-analyst & Bank & recomputable rule (ports, SYN ratio) \\
+        llm-analyst & Hospital & summarise, then decide (LLM stand-in) \\
+        analyst-x & Univ. & \hl{compromised}: votes against the truth \\
+        responder-1 & ISP & executes playbook actions \\
+        \bottomrule
+      \end{tabularx}
+      \par\medskip
+      \textbf{Contracts}: \code{AgentRegistry} (Week~3), \code{AlertConsensus}, \code{ResponsePlaybook}.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+cd labs/week06
+pip install "web3[tester]" py-solc-x pytest
+python -c "import solcx; solcx.install_solc('0.8.24')"
+python agentchain.py               # in-process EVM
+python -m pytest -q                # 5 tests
+# optional, on a local node:
+anvil &   python agentchain.py --rpc http://127.0.0.1:8545
+\end{lstlisting}
+      \begin{labbox}{goals}
+        \footnotesize Trace one alert through all 7 steps of the data-flow slide; observe the reputation of a Byzantine agent; break the system with two compromised analysts; then harden it.
+      \end{labbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{\code{AlertConsensus}: open, commit, reveal}{Hidden votes bound to their voter}
+  \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,multicols=2,linerange={openBegin-openEnd}]{\labdir/week06/contracts/AlertConsensus.sol}
+  \begin{keyidea}
+    Phases are counted in \textbf{blocks}. Re-hashing \code{msg.sender} makes copied commitments useless.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}[fragile]{\code{AlertConsensus}: finalisation and reputation}{Weighted 2/3 decision; asymmetric updates; playbook trigger}
+  \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,multicols=2,linerange={finalizeBegin-finalizeEnd}]{\labdir/week06/contracts/AlertConsensus.sol}
+  \begin{keyidea}
+    Majority voters gain 10, minority voters lose 20, committed-but-silent voters lose 10; reputation never drops below 1 or exceeds 1000. Only a \emph{Confirmed} alert calls the playbook.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}[fragile]{\code{ResponsePlaybook}}{Only consensus can request; only an active agent can execute}
+  \lstinputlisting[style=solrange,basicstyle=\ttfamily\tiny,multicols=2,linerange={playbookBegin-playbookEnd}]{\labdir/week06/contracts/ResponsePlaybook.sol}
+  \begin{keyidea}
+    Severity maps to a bounded action vocabulary; \SP{22} adds scopes, expiry and rollback.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}[fragile]{The agents in Python}{Sentinel and analysts (one compromised); the responder (not shown) updates a simulated firewall}
+  \lstinputlisting[style=pyrange,basicstyle=\ttfamily\fontsize{4.6}{5.3}\selectfont,multicols=2,linerange={agentsBegin-analystsEnd}]{\labdir/week06/agentchain.py}
+\end{frame}
+
+\begin{frame}[fragile]{One alert, end to end}{\code{run_alert()} and the real output}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \lstinputlisting[style=pyrange,basicstyle=\ttfamily\tiny,linerange={roundBegin-roundEnd}]{\labdir/week06/agentchain.py}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+[port scan]
+alert #1: sentinel-1 reports 198.51.100.77 (severity 4)
+  rule-analyst (bank-a) votes MALICIOUS
+   llm-analyst (hospital-c) votes MALICIOUS
+     analyst-x (univ-d) votes benign
+  consensus: Confirmed
+  responder-1 executed BlockIP on 198.51.100.77
+
+[high volume]
+alert #2: sentinel-1 reports 192.0.2.50 (severity 2)
+  rule-analyst (bank-a) votes benign
+   llm-analyst (hospital-c) votes benign
+     analyst-x (univ-d) votes MALICIOUS
+  consensus: Rejected
+
+reputation: {'rule-analyst': 120,
+  'llm-analyst': 120, 'analyst-x': 60}
+firewall blocklist: ['198.51.100.77']
+\end{lstlisting}
+      \scriptsize The backup server's high volume was a false alarm, correctly rejected. The compromised analyst lost 40 reputation points in two alerts.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Experiments and extensions}{Break it, then harden it}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{labbox}{experiments}
+        \begin{enumerate}\footnotesize
+          \item Make \textbf{two} analysts compromised (see the test \code{test_two_compromised_analysts_flip_the_outcome}). The scan is now \emph{Rejected}. Explain with the $n\ge3f+1$ bound.
+          \item Add 4 more honest analysts from new organisations. How many compromised analysts can the system now tolerate?
+          \item Run 10 rounds. After how many does the Byzantine analyst's weight stop mattering?
+          \item Measure gas per alert and the number of transactions per alert.
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{labbox}{extensions (choose two)}
+        \begin{enumerate}\footnotesize
+          \item \textbf{Real LLM analyst}: replace \code{ReasoningAnalyst.decide()} with a Week~5 backend.
+          \item \textbf{Committees}: select 3 of $N$ analysts per alert at random, one per organisation (\SP{20}).
+          \item \textbf{Stake and slashing}: slash provable equivocation (\SP{09}).
+          \item \textbf{Rollback}: add expiry and a rollback vote to \code{ResponsePlaybook} (\SP{22}).
+          \item \textbf{Injection}: feed an injected log line to a gullible LLM analyst and show that consensus absorbs it.
+        \end{enumerate}
+      \end{labbox}
+    \end{column}
+  \end{columns}
+\end{frame}

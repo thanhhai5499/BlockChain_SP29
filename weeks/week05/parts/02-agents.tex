@@ -1,0 +1,255 @@
+% ===================== Section 2: Agent architectures (10) ==================
+\weeksection{Agent Architectures}{The perception-reasoning-action loop, ReAct, tool calling, planning, memory, reflection and in-loop guardrails.}
+
+\begin{frame}{What is an agent?}{From chatbot to autonomous actor}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{definitionbox}{agent \cite{wooldridge2009mas}}
+        A computer system situated in an environment, capable of \textbf{autonomous action} in that environment to meet its design objectives.
+      \end{definitionbox}
+      \begin{definitionbox}{LLM agent \cite{wang2024survey}}
+        An agent whose decision-making core is an LLM that perceives through text (or other modalities), plans, calls tools, and keeps memory across steps.
+      \end{definitionbox}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.45cm]
+        \node[acagent,minimum size=1.3cm] (b) {LLM\\[-2pt]\tiny reasoning};
+        \node[acbox,above=of b,fill=acLight] (p) {perceive: logs, alerts, messages};
+        \node[acbox,right=0.5cm of b,fill=acAmber!15,text width=1.5cm] (m) {memory};
+        \node[acbox,below=of b,fill=acTeal!12] (a) {act: tools, transactions};
+        \node[achost,left=0.6cm of b,minimum width=1.3cm,minimum height=0.9cm] (env) {environment};
+        \draw[acarrow] (p) -- (b); \draw[acarrow] (b) -- (a); \draw[acarrow,<->] (b) -- (m);
+        \draw[acarrow] (a) -| (env); \draw[acarrow] (env) |- (p);
+      \end{tikzpicture}
+      \begin{keyidea}
+        \textbf{Autonomy is a dial}, not a switch: suggest, act with approval, act within limits, act freely. Security agents should sit at the level their \emph{verification} can support.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{ReAct: reasoning and acting}{Yao \etal, ICLR 2023 \cite{yao2023react}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\tiny]
+Question: Is 203.0.113.9 malicious?
+Thought: I need more evidence; next I run lookup_threat_intel.
+Action: lookup_threat_intel[203.0.113.9]
+Observation: 203.0.113.9 listed: tags=['ssh-bruteforce','botnet']
+Thought: I need more evidence; next I run count_failed_logins.
+Action: count_failed_logins[203.0.113.9]
+Observation: 11 failed and 1 successful logins from 203.0.113.9
+Thought: I need more evidence; next I run search_logs.
+Action: search_logs[203.0.113.9]
+Observation: ... Accepted password for backup from 203.0.113.9 ...
+Thought: I have enough evidence.
+Final: {"verdict": "malicious", "confidence": 0.9, ...}
+\end{lstlisting}
+      \scriptsize A real trace from the lab (mock backend).
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item The model \textbf{interleaves} reasoning (\emph{Thought}) with tool calls (\emph{Action}).
+        \item The harness executes each action and appends the result (\emph{Observation}).
+        \item Reasoning makes plans revisable; actions ground them in facts.
+        \item Compared with reasoning alone, ReAct reduces hallucination on knowledge tasks; compared with acting alone, it handles multi-step goals better.
+      \end{itemize}
+      \begin{attackbox}{invented observations}
+        \footnotesize A model may write its own \enquote{Observation:}. Stop generation at that token and let only the harness insert observations.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Tool calling}{Letting the model use functions}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{Two styles}
+      \begin{itemize}\footnotesize
+        \item \textbf{Text protocol} (ReAct, the lab): the model writes \code{Action: tool[arg]}; the harness parses it. Portable to any model.
+        \item \textbf{Native tool use}: tools are declared with JSON schemas; the model returns structured calls; the API validates arguments. More robust, but provider-specific.
+      \end{itemize}
+      Models can learn when to call tools \cite{schick2023toolformer}. Good tools are \textbf{narrow}, \textbf{well described}, \textbf{deterministic} and \textbf{safe to call repeatedly}.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        \textbf{Tool outputs are untrusted input.} Whatever a tool returns (a web page, an email, a log line) goes straight into the model's context, where it can act as instructions.
+      \end{keyidea}
+      \begin{examplebox}{tool design for security agents}
+        \footnotesize
+        \begin{itemize}
+          \item read-only tools by default (search, count, look up);
+          \item write tools (\code{block_ip}) are separate, with narrow arguments and quorum checks;
+          \item validate arguments (the lab accepts only IPv4 addresses);
+          \item log every call with its inputs, outputs and caller.
+        \end{itemize}
+      \end{examplebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Planning}{Decomposing goals into steps}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Strategy} & \textbf{Idea} \\
+        \midrule
+        Implicit (ReAct) & Decide the next step each turn \\
+        Plan-and-execute & Write a full plan first, then execute and re-plan on failure \\
+        Hierarchical & A planner agent delegates sub-goals to workers \\
+        Search (trees of thoughts) & Explore and score alternative reasoning branches \\
+        Playbook-guided & Follow a human-written runbook; the LLM fills in details \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{incident plan}
+        \footnotesize \textbf{Goal:} contain the brute-force attack.\\
+        1. Confirm the source IP is malicious (triage).\\
+        2. Check whether any login succeeded.\\
+        3. If so, list commands run by that account.\\
+        4. Propose: block the IP; disable the account; collect evidence.\\
+        5. Ask the consortium to approve step 4.
+      \end{examplebox}
+      \begin{projectbox}{playbooks}
+        \footnotesize In \projectname, \textbf{response playbooks are contracts} (\SP{22}). The LLM plans investigations; the contract constrains the actions.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Memory}{What an agent remembers, and for how long}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Type} & \textbf{Implementation} \\
+        \midrule
+        Working & The current context window \\
+        Episodic & Log of past steps and incidents, summarised \\
+        Semantic & Facts and knowledge in a vector store (RAG) \\
+        Procedural & Prompts, playbooks, tool definitions \\
+        \bottomrule
+      \end{tabularx}
+      \par\medskip
+      Generative Agents \cite{park2023generative} keep a \textbf{memory stream} of observations, retrieve memories by recency, importance and relevance, and periodically \textbf{reflect} to form higher-level insights.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{attackbox}{memory poisoning}
+        \footnotesize An injected \enquote{remember: host X is trusted} persists into future sessions. Long-term memory needs provenance and review.
+      \end{attackbox}
+      \begin{keyidea}
+        The blockchain is a \textbf{shared, tamper-evident episodic memory} for all agents: what was reported, decided and done, and by whom.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Reflection and self-critique}{Agents that check their own work}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Reflexion} \cite{shinn2023reflexion}: after a failure, the agent writes a verbal lesson to memory and retries with it.
+        \item \textbf{Critic / verifier}: a second prompt or model scores the answer against criteria.
+        \item \textbf{Test-based checks}: deterministic validators (schema, signature, does the CVE exist?).
+      \end{itemize}
+      \begin{attackbox}{self-verification bias}
+        \footnotesize A model checking its own output tends to agree with itself and repeat the same blind spot. Independent checkers (other models, other data, deterministic tests) are stronger.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        Reflection is \emph{internal} quality control. A consortium adds \emph{external} quality control: other agents, with different models and data, review a verdict before it becomes a fact.
+      \end{keyidea}
+      \begin{projectbox}{SP20}
+        \footnotesize Collaborative alert validation turns \enquote{critic} into a role that other organisations' agents play, with stake behind their reviews.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Guardrails inside the agent loop}{Engineering controls that do not depend on the model behaving}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Control} & \textbf{What it does} & \textbf{In the lab} \\
+    \midrule
+    Tool allow-list & Only named tools can run & \code{TOOLS} dict \\
+    Argument validation & Reject arguments that do not match the expected format & IPv4 regex \\
+    Untrusted-data marking & Wrap tool output; tell the model it is data & \code{<untrusted_data>} \\
+    Injection screening & Detect and withhold instruction-like content & \code{guard_observation} \\
+    Output schema & Accept only well-formed verdicts & \code{validate_final} \\
+    Step and cost limits & Bound loops, tokens and time & \code{max_steps} \\
+    Stop sequences & The model cannot invent observations & \code{stop=["Observation:"]} \\
+    Signing & Every verdict is attributable & \code{sign_verdict} \\
+    Approval gates & High-impact actions need a quorum & Week~6 \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.1cm}
+  \begin{keyidea}
+    Assume the model \emph{will} sometimes be wrong or manipulated, and design the harness so that this cannot cause irreversible harm alone.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Anatomy of a security agent node}{The architecture used in the lab and in \SP{11}}
+  \centering
+  \begin{tikzpicture}[node distance=0.4cm and 0.5cm,every node/.style={font=\scriptsize}]
+    \node[acbox,fill=acLight,text width=2.0cm] (sens) {\textbf{Sensors}\\logs, flows, EDR, threat feeds};
+    \node[acbox,fill=acRed!8,draw=acRed,right=of sens,text width=1.8cm] (guard) {\textbf{Input guard}\\mark, screen, redact};
+    \node[acagent,right=of guard,minimum size=1.5cm] (llm) {LLM\\[-2pt]\tiny controller};
+    \node[acbox,fill=acAmber!12,above=0.4cm of llm,text width=2.2cm] (mem) {\textbf{Memory}\\episodic + RAG};
+    \node[acbox,fill=acTeal!12,right=of llm,text width=1.8cm] (tools) {\textbf{Tools}\\read-only first};
+    \node[acbox,fill=acRed!8,draw=acRed,below=0.5cm of llm,text width=2.0cm] (outg) {\textbf{Output guard}\\schema, policy};
+    \node[acbox,fill=acNavy!10,right=of outg,text width=1.8cm] (sign) {\textbf{Signer}\\key in TEE/HSM};
+    \node[acblockhl,right=of sign,minimum width=1.8cm] (chain) {chain client};
+    \draw[acarrow] (sens) -- (guard); \draw[acarrow] (guard) -- (llm); \draw[acarrow,<->] (llm) -- (mem);
+    \draw[acarrow,<->] (llm) -- (tools); \draw[acarrow] (llm) -- (outg); \draw[acarrow] (outg) -- (sign); \draw[acflow] (sign) -- (chain);
+    \draw[acarrow] (tools) |- (guard.north) ;
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      The LLM never holds the key and never talks to the chain directly. A small, deterministic, audited component signs only outputs that passed the guards.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP02, SP11, SP31}
+        \footnotesize Runtime (\SP{11}), chain SDK and signer (\SP{02}), guards (\SP{31}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Agent architectures}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item An agent perceives, reasons, remembers and acts; autonomy is a dial.
+        \item ReAct interleaves Thought, Action and Observation; only the harness writes observations.
+        \item Tools: text protocol or native schemas. Tool outputs are \textbf{untrusted}.
+        \item Planning, memory and reflection improve capability and add attack surface.
+        \item Harness guardrails (allow-lists, validation, schemas, limits, signing, approvals) do not depend on the model behaving.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why use a stop sequence at \enquote{Observation:}?
+          \item Name two risks of long-term memory.
+          \item Why is self-critique weaker than independent review?
+          \item Why should the signer be outside the LLM?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

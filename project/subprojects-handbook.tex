@@ -1,0 +1,1221 @@
+% ===========================================================================
+% subprojects-handbook.tex -- the full sub-project handbook (article).
+%   40 sub-project specifications with a 5-week task list each, the
+%   integration framework (message schemas + interfaces), the weekly
+%   report template, the milestones and the grading rubric.
+%   Companions: project-overview.tex (beamer), subprojects-deck.tex (beamer).
+% ===========================================================================
+\documentclass[11pt,a4paper]{article}
+\input{preamble}
+
+\usepackage[top=2.3cm,bottom=2.5cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\projectname{} --- Sub-Project Handbook}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=2.5pt,partopsep=0pt}
+\setcounter{tocdepth}{2}
+\renewcommand{\labdir}{../labs}
+
+% compact MAIN / EXT markers and a per-SP heading
+\newcommand{\mmain}{\textcolor{acTeal}{\textbf{MAIN}}}
+\newcommand{\mext}{\textcolor{acGray}{\textbf{EXT}}}
+\newcommand{\sphead}[3]{\par\addvspace{9pt}\noindent
+  \textbf{\SP{#1}\ #2}\hfill#3\par\nobreak\vspace{1pt}}
+
+\title{{\LARGE \projectname{}: Sub-Project Handbook}\\[0.25cm]
+       {\large \projectlongname{}}}
+\author{\coursename{} --- \courselevel{}\\ \courseuniversity}
+\date{\courseterm}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+% ===========================================================================
+\section{How this handbook is organised}
+
+\textbf{One student, one sub-project.} The capstone is 40 sub-projects in
+8 work packages of 5. Twenty are \mmain: together they form the complete,
+demoable end-to-end system (the \emph{spine}). Twenty are \mext: optional
+extensions that plug into the spine without breaking it. Every student owns
+exactly one sub-project and is graded on it.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}c X l@{}}
+  \toprule
+  \textbf{Week} & \textbf{Focus} & \textbf{Milestone} \\
+  \midrule
+  W1 & Design document; \emph{freeze the interfaces} your component
+       exposes/consumes & M1 \\
+  W2 & Core implementation; unit tests; CI green & CI green \\
+  W3 & MVP running on the shared testbed; first work-package
+       integration & M2 \\
+  W4 & Hardening; failure and attack tests; evaluation against the
+       baselines & M3 \\
+  W5 & Final system demo; short paper; presentation & M4 \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The weekly rhythm, every week.}
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{Work} on your sub-project (tasks per week are listed below).
+  \item \textbf{Report once}: submit the one weekly report (Section~\ref{sec:report}).
+  \item \textbf{Contribute}: open a merge request that keeps CI green;
+        integration lead (\SP{40}) reviews MAIN-spine merges.
+\end{enumerate}
+
+\textbf{Reading a specification.} Each of the 40 specs below gives: the
+\emph{goal}; the \emph{interfaces} it exposes and consumes (the integration
+contract, Section~\ref{sec:framework}); a \emph{difficulty}
+(\difficulty{5} hardest); two or three \emph{readings}; the five weekly
+task lines; and the \emph{deliverable}.
+
+\textbf{Definitions of done.}
+\begin{itemize}
+  \item \textbf{M1 (end W1).} Design doc merged; interfaces frozen as schema
+        files in the repo; component skeleton + CI green.
+  \item \textbf{M2 (end W3).} Component MVP runs on the shared testbed
+        (\SP{37}); the work-package integration test passes; you have merged
+        a contribution each week.
+  \item \textbf{M3 (end W4).} Failure/attack tests documented; evaluation
+        numbers produced (via \SP{38} for detection/response specs).
+  \item \textbf{M4 (end W5).} For MAIN: your component is in the final demo.
+        Short paper + presentation delivered; all weekly reports in.
+\end{itemize}
+
+\begin{notebox}{Extensions}
+  An \mext{} student follows the same cadence, rubric and integration
+  contract; the difference is scope and difficulty. If time allows, the
+  extension is demonstrated inside the spine.
+\end{notebox}
+
+% ===========================================================================
+\section{The integration framework}\label{sec:framework}
+
+Build against this from day one. A component matters only if it integrates:
+expose and consume the schemas below, and pass your work-package
+integration test.
+
+\subsection{Shared message schemas}
+
+The field sets follow the Week~3/6 labs (\code{ThreatReport},
+\code{AlertConsensus}, \code{ResponsePlaybook}); the framework standardises
+them so that any producer and any consumer agree on names.
+
+\begin{center}\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}l X l l@{}}
+  \toprule
+  \textbf{Schema} & \textbf{Core fields} & \textbf{Produced by} & \textbf{Consumed by} \\
+  \midrule
+  \code{AgentRegistration} & DID, address, org, role bits, status & \SP{6} & everyone \\
+  \code{Credential} & subject DID, capability scope, issuer, expiry & \SP{7} & \SP{10}, \SP{27}, \SP{11} \\
+  \code{ReputationEvent} & agent DID, $\Delta$, reason, tx ref & \SP{8} & \SP{3}, \SP{10}, \SP{34} \\
+  \code{Alert} & id, source DID, indicator, severity (1--5), evidence hash &
+    \SP{16}, \SP{17}, \SP{18}, \SP{19}, \SP{26} & \SP{20}, \SP{21} \\
+  \code{Commitment}/\code{Vote} & $(\text{alertId}, H)$, $H = \text{keccak256}(\text{vote}, \text{salt}, \text{voter})$; reveal $(\text{alertId}, \text{vote}, \text{salt})$ &
+    \SP{20} analysts & \SP{20} contract \\
+  \code{Decision} & alertId, status (confirmed/rejected/inconclusive),
+    tally, action tier, decided at & \SP{20} & \SP{22}, \SP{21}, \SP{34} \\
+  \code{ActionRequest} & alertId, action (monitor / rate-limit / block,
+    by tier), target & \SP{22} & \SP{23}, \SP{34} \\
+  \code{ActionResult} & alertId, result hash, executed at, enforcer DID &
+    \SP{23} & \SP{22}, \SP{34}, \SP{8} \\
+  \code{PolicyVerdict} & action, context hash, allow/deny, rule ref, tx ref
+    & \SP{27} & \SP{11}, \SP{34} \\
+  \code{IoC} & type, value, confidence, reported by, expiry & \SP{21} &
+    \SP{16}, \SP{19}, \SP{24}, \SP{30} \\
+  \code{AuditEntry} & seq, actor DID, kind, ref, prev hash, hash &
+    \SP{34} & disputes, audits, \SP{36} \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+The commitment binds the \emph{voter's address}: without it another agent
+could copy a commitment and later reveal the same vote and salt, free-riding
+without judging.
+
+\subsection{Interfaces}
+
+The labs ship minimal interfaces; the framework standardises the fuller
+ones. Solidity, as in the labs:
+
+\begin{lstlisting}[style=sol]
+interface IAgentRegistry {
+    function isActive(address agent) external view returns (bool);
+}
+
+interface IResponsePlaybook {
+    function trigger(uint256 alertId, string calldata indicator,
+                     uint8 severity) external;
+}
+\end{lstlisting}
+
+\begin{center}\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}l X l@{}}
+  \toprule
+  \textbf{Interface} & \textbf{Methods} & \textbf{Provided by} \\
+  \midrule
+  \code{IAgentRegistry} & \code{register(role, did)}, \code{resolve(did)},
+    \code{status(addr)}, \code{isActive(addr)} & \SP{6} \\
+  \code{ICredential} & \code{issue}, \code{verify}, \code{checkScope(action)}
+    & \SP{7} \\
+  \code{IReputation} & \code{get(did)}, \code{update(did, delta, reason)}
+    & \SP{8} \\
+  \code{IPolicyEngine} & \code{evaluate(action, ctx) $\to$ PolicyVerdict},
+    \code{publishPolicy} & \SP{27} \\
+  \code{IResponsePlaybook} & \code{trigger}, \code{reportExecuted},
+    event \code{ActionRequested} & \SP{22} \\
+  \code{IGovernance} & \code{propose}, \code{vote}, \code{execute},
+    multi-party breakers & \SP{36} \\
+  \code{IAuditLog} & \code{append(entry)}, \code{verify(seq)},
+    \code{query(filter)} & \SP{34} \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{The reference implementation}
+
+\code{labs/week06/agentchain.py} is the executable specification of the
+spine: \code{Sentinel} opens alerts, three analysts judge with commit-reveal
+(one \code{CompromisedAnalyst} is Byzantine), reputation-weighted 2/3
+majority decides, and \code{Responder} executes the playbook action. The
+core round, as shipped:
+
+\begin{lstlisting}[style=pyrange,linerange={roundBegin-roundEnd}]{\labdir/week06/agentchain.py}
+
+New components generalise these patterns; they do not reinvent them. The
+\code{AgentSDK} (\SP{2}) is the Python package every agent code uses to
+talk to the chain (connect, deploy, transact, watch events).
+
+\subsection{Testbed and CI}
+
+\begin{itemize}
+  \item \textbf{Default: in-process EVM} (\code{EthereumTesterProvider});
+        \code{--rpc} mode runs against a local node (\code{anvil}).
+  \item \textbf{QBFT network} (\SP{1}) + \textbf{Mininet test network}
+        with planted attack traffic (\SP{37}) are the integration
+        environment from W3 on.
+  \item \textbf{CI}: every merge must keep \code{pytest} green, including
+        one work-package integration test that builds your component
+        against the framework.
+\end{itemize}
+
+\begin{lstlisting}[style=sh]
+cd labs/week06
+pip install "web3[tester]" py-solc-x pytest
+python -c "import solcx; solcx.install_solc('0.8.24')"
+python agentchain.py            # in-process EVM
+python agentchain.py --rpc http://127.0.0.1:8545
+\end{lstlisting}
+
+% ===========================================================================
+\section{Sub-project specifications}
+
+\mmain{} marks the spine; \mext{} marks the extensions.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{1}\ Chain infrastructure}
+
+\sphead{01}{QBFT network}{\mmain}
+\textbf{Goal.} A permissioned QBFT chain that orders agent transactions
+deterministically; the base layer of the system.
+\textbf{Interfaces.} Exposes: JSON-RPC node + validator/genesis config.
+Consumes: nothing.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{buterin2017casper,castro1999pbft}.
+\begin{itemize}
+  \item \textbf{W1.} Validator topology (4--7 nodes) and QBFT parameters
+        (block time, fault bound); genesis + config schema as the design
+        doc; freeze the RPC surface the SDK will build on.
+  \item \textbf{W2.} Local multi-node network up from a script
+        (anvil-qbft or geth dev); start/stop/reset tooling; block-production
+        and transaction-inclusion tests.
+  \item \textbf{W3.} M2: stable 5-validator chain under scripted restarts;
+        \SP{2}'s SDK deploys and transacts against it.
+  \item \textbf{W4.} Fault tests: stop 1 of 4 validators $\to$ progress
+        continues; stop 2 $\to$ halts (the 2/3 bound); measure finality time
+        versus faults.
+  \item \textbf{W5.} M4: operations doc, live demo (chain survives a validator
+        crash), short paper (configuration, measurements, trade-offs).
+\end{itemize}
+\textbf{Deliverable.} Runnable node cluster + scripts + tests + paper.
+
+\sphead{02}{agent chain SDK}{\mmain}
+\textbf{Goal.} The Python SDK every agent uses to talk to the chain
+(read state, transact, watch events, submit commitments); a generalisation
+of \code{Chain}/\code{deploy}/\code{run\_alert} in
+\code{labs/week06/agentchain.py}.
+\textbf{Interfaces.} Exposes: \code{AgentSDK} (Python package).
+Consumes: \SP{1}.
+\textbf{Difficulty:} \difficulty{2}\quad
+\textbf{Readings:} \cite{wood2014yellow}.
+\begin{itemize}
+  \item \textbf{W1.} API design: connect, deploy, call, transact, watch
+        events, mine (test mode); mirror the reference implementation's
+        signatures; freeze the API in the design doc.
+  \item \textbf{W2.} Implement against the in-process EVM plus \code{--rpc}
+        mode; unit tests on a fixture chain.
+  \item \textbf{W3.} M2: every Week~3/6 lab contract deploys and runs through
+        the SDK; the WP integration test the rest of the course builds on.
+  \item \textbf{W4.} Error paths (reverts, timeouts, bad nonces);
+        documentation; typed helpers per framework schema.
+  \item \textbf{W5.} M4: usage examples (one per MAIN spec), coverage
+        report, short paper.
+\end{itemize}
+\textbf{Deliverable.} SDK package + tests + docs + examples.
+
+\sphead{03}{reputation-weighted BFT}{\mmain}
+\textbf{Goal.} Judgment consensus in which vote weight is proportional to
+on-chain reputation, so trusted agents carry more and Byzantine ones are
+damped.
+\textbf{Interfaces.} Exposes: weighted-tally helper +
+\code{IVoteWeight}. Consumes: \SP{1}, \SP{8}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{kamvar2003eigentrust,josang2002beta}.
+\begin{itemize}
+  \item \textbf{W1.} Formalise the weighting rule (weights, 2/3 threshold,
+        ties and abstentions); design doc with the security argument
+        (a Byzantine coalition's weighted share must stay $< 2/3$).
+  \item \textbf{W2.} Weighted-tally contract; unit tests: honest
+        supermajority, one-third Byzantine, reputation swings.
+  \item \textbf{W3.} M2: integrated with \SP{20}'s validation flow on the
+        testbed; reproduce the lab result (1 of 3 analysts compromised
+        $\to$ still correct; 2 of 3 $\to$ fails).
+  \item \textbf{W4.} Attack tests: reputation inflation (self-voting,
+        Sybil) against \SP{8}'s update rule; measure how fast a compromised
+        agent is damped.
+  \item \textbf{W5.} M4: paper (threshold analysis + measurements), demo.
+\end{itemize}
+\textbf{Deliverable.} Weighted-BFT module + tests + analysis.
+
+\sphead{04}{semantic consensus}{\mext}
+\textbf{Goal.} When structured votes disagree, resolve them by embedding
+the judgments and voting on semantic similarity --- a soft layer above
+commit-reveal.
+\textbf{Interfaces.} Consumes: \SP{8}, \SP{20}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{calvaresi2018multiagent}.
+\begin{itemize}
+  \item \textbf{W1.} Choose an embedding route (deterministic, seeded);
+        design the aggregation rule; interface to \SP{20}'s
+        \code{Decision}.
+  \item \textbf{W2.} Prototype the scorer; tests on toy disagreements
+        (paraphrase $=$ same; contradiction $=$ different).
+  \item \textbf{W3.} M2: plugged in as an optional tie-breaker on the
+        testbed.
+  \item \textbf{W4.} Evaluate on labelled disagreement cases; measure
+        agreement with ground truth versus the hard vote.
+  \item \textbf{W5.} M4: paper + comparison table.
+\end{itemize}
+\textbf{Deliverable.} Scorer + integration + evaluation.
+
+\sphead{05}{evidence anchoring}{\mext}
+\textbf{Goal.} Anchor hashes of off-chain evidence (flows, logs, captures)
+on-chain with Merkle proofs, so decisions stay auditable against evidence.
+\textbf{Interfaces.} Exposes: \code{IEvidenceAnchor}.
+Consumes: \SP{1}, \SP{34}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{haber1991timestamp,merkle1988signature}.
+\begin{itemize}
+  \item \textbf{W1.} Evidence-bundle format (what is hashed, in what order
+        --- cf.\ \code{evidence\_hash} in the lab); Merkle-tree design;
+        freeze the interface.
+  \item \textbf{W2.} Merkle tree + anchoring contract; unit tests
+        (proof verifies; tampering detected).
+  \item \textbf{W3.} M2: anchors \SP{16}'s alert evidence; a verifier
+        proves an alert's evidence hash from the chain.
+  \item \textbf{W4.} Scale tests (tree depth, gas); audit-trail hook into
+        \SP{34}.
+  \item \textbf{W5.} M4: paper + demo (tamper $\to$ proof fails).
+\end{itemize}
+\textbf{Deliverable.} Anchoring contract + client + tests.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{2}\ Identity, trust, incentives}
+
+\sphead{06}{agent DIDs}{\mmain}
+\textbf{Goal.} Every agent gets a W3C-style DID resolvable on-chain
+(\code{did:web:org\#name} in the lab); the registry maps DID
+$\to$ address, role and status.
+\textbf{Interfaces.} Exposes: \code{IAgentRegistry} (\code{register},
+\code{resolve}, \code{status}, role bits). Consumes: \SP{1}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{w3c2022did}.
+\begin{itemize}
+  \item \textbf{W1.} DID syntax + registry schema (roles: sentinel $=1$,
+        analyst $=2$, responder $=4$, as in the lab); extend the lab's
+        minimal \code{IAgentRegistry}; freeze.
+  \item \textbf{W2.} Registry contract + read-only resolver + CLI; unit
+        tests (register, resolve, duplicate, roles).
+  \item \textbf{W3.} M2: all MAIN agents (\SP{16}, \SP{20}, \SP{22},
+        \SP{31}, \dots) registered on the testbed; cross-org DIDs work.
+  \item \textbf{W4.} Security: compromised keys, org revocation, Sybil
+        resistance (one DID per (org, agent), backed by \SP{7}
+        credentials).
+  \item \textbf{W5.} M4: paper + registry demo (a new org joins live).
+\end{itemize}
+\textbf{Deliverable.} Registry + resolver + tests.
+
+\sphead{07}{capability credentials}{\mmain}
+\textbf{Goal.} Verifiable credentials scoping what an agent may do
+(e.g.\ ``sentinel: may open alerts'', ``responder: may execute tier
+$\le 2$''), checked by admission and by policy.
+\textbf{Interfaces.} Exposes: \code{ICredential} (\code{issue},
+\code{verify}, \code{checkScope}). Consumes: \SP{6}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{w3c2022vc}.
+\begin{itemize}
+  \item \textbf{W1.} Capability model (action $\times$ scope $\times$
+        expiry $\times$ issuer); on-chain credential schema (W3C VC
+        shape); freeze.
+  \item \textbf{W2.} Issue/verify contract; unit tests (valid, expired,
+        out-of-scope, revoked).
+  \item \textbf{W3.} M2: \SP{11}'s runtime refuses actions without a
+        credential; \SP{27}'s policy reads credentials.
+  \item \textbf{W4.} Attack tests: replay, forged issuer, scope
+        escalation; measure check cost (gas).
+  \item \textbf{W5.} M4: paper + demo (an out-of-scope action blocked and
+        logged).
+\end{itemize}
+\textbf{Deliverable.} Credential contract + SDK helpers + tests.
+
+\sphead{08}{reputation}{\mmain}
+\textbf{Goal.} An on-chain reputation per agent, updated by outcomes
+(right/wrong/Byzantine votes, successful responses) and read by
+consensus and admission.
+\textbf{Interfaces.} Exposes: \code{IReputation} (\code{get},
+\code{update}, history). Consumes: \SP{6}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{kamvar2003eigentrust,josang2002beta}.
+\begin{itemize}
+  \item \textbf{W1.} Update rule ($\Delta$ per outcome, decay, floor and
+        ceiling, anti-gaming); design doc with the game-theoretic
+        argument.
+  \item \textbf{W2.} Ledger contract + \code{ReputationEvent} emission;
+        unit tests of the update rule.
+  \item \textbf{W3.} M2: \SP{3} reads weights; \SP{20}'s finalize writes
+        outcomes; \SP{10}'s admission reads thresholds.
+  \item \textbf{W4.} Gaming tests (vote buying, collusion, Sybil);
+        measure damping speed (a Byzantine agent loses weight within
+        $n$ alerts).
+  \item \textbf{W5.} M4: paper (rule + measurements) + live demo of
+        reputation decay.
+\end{itemize}
+\textbf{Deliverable.} Reputation ledger + tests + analysis.
+
+\sphead{09}{staking \& slashing}{\mext}
+\textbf{Goal.} Agents must stake to participate; misbehaviour
+(Byzantine votes, policy violations) slashes part of the stake.
+\textbf{Interfaces.} Exposes: \code{IStake}. Consumes: \SP{6}, \SP{8}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{buterin2017casper,dwork1993pricing}.
+\begin{itemize}
+  \item \textbf{W1.} Stake schedule + slashing schedule (per violation
+        class); economic model (stake $\gg$ reward of misbehaving).
+  \item \textbf{W2.} Stake/slash contract; unit tests (stake, slash,
+        re-stake, locked withdrawal).
+  \item \textbf{W3.} M2: \SP{10}'s admission requires a stake; a slash
+        fires on a \SP{20}-confirmed Byzantine vote.
+  \item \textbf{W4.} Failure modes: slash inflation, exit under attack,
+        griefing via false accusations (link to \SP{20} disputes).
+  \item \textbf{W5.} M4: paper + demo (a slashed agent is demoted).
+\end{itemize}
+\textbf{Deliverable.} Staking contract + tests.
+
+\sphead{10}{admission + attestation}{\mext}
+\textbf{Goal.} The gate that turns ``registered'' into ``admitted'':
+credential $+$ stake $+$ attestation of approved code/model --- the three
+resources of the course.
+\textbf{Interfaces.} Exposes: \code{IAdmission} (\code{request},
+\code{approve}, \code{status}). Consumes: \SP{6}, \SP{7}, \SP{9}.
+\textbf{Difficulty:} \difficulty{2}\quad
+\textbf{Readings:} \cite{douceur2002sybil}.
+\begin{itemize}
+  \item \textbf{W1.} Admission workflow + attestation format (code hash
+        + model card + signer); state machine
+        (pending $\to$ admitted $\to$ suspended).
+  \item \textbf{W2.} Admission contract + org-approval flow; unit tests
+        of the state machine.
+  \item \textbf{W3.} M2: a new agent joins the testbed end to end
+        (register $\to$ credential $\to$ stake $\to$ attest
+        $\to$ admitted).
+  \item \textbf{W4.} Bypass tests: each of the three resources is
+        individually necessary (ablation: remove one, a Sybil gets in).
+  \item \textbf{W5.} M4: paper + demo of a new agent joining live.
+\end{itemize}
+\textbf{Deliverable.} Admission flow + tests.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{3}\ Agent runtime}
+
+\sphead{11}{agent runtime}{\mmain}
+\textbf{Goal.} The AgentMCP-style agent process: perceive shared state
+$\to$ evaluate the utility of \emph{allowed} actions $\to$ act (gated)
+$\to$ learn; every act is logged.
+\textbf{Interfaces.} Exposes: \code{Agent} base class (Python) + agent
+config. Consumes: \SP{2}, \SP{7}, \SP{27}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{wooldridge2009mas,nist2023airmf}.
+\begin{itemize}
+  \item \textbf{W1.} Runtime design: perception loop, action space,
+        utility evaluation, gating hooks, learning hook; freeze the base
+        class API (cf.\ the lab's \code{Agent} dataclass).
+  \item \textbf{W2.} Implement the runtime against the SDK; unit tests
+        with a mock chain (no network).
+  \item \textbf{W3.} M2: the lab's five-agent team runs on the real
+        runtime + QBFT testbed, not the toy.
+  \item \textbf{W4.} Fault injection: stuck, crashed and lying agents
+        (cf.\ \code{CompromisedAnalyst}); the system detects and
+        down-weights.
+  \item \textbf{W5.} M4: paper (loop + gating) + demo.
+\end{itemize}
+\textbf{Deliverable.} Runtime package + agent base + tests.
+
+\sphead{12}{secure messaging}{\mmain}
+\textbf{Goal.} Authenticated, integrity-checked, tamper-evident
+inter-agent messages (alerts, votes, action requests) with off-chain
+transport and on-chain anchoring.
+\textbf{Interfaces.} Exposes: \code{IMessaging} (\code{send},
+\code{verify}, \code{anchor}). Consumes: \SP{6}, \SP{11}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{bernstein2012ed25519}.
+\begin{itemize}
+  \item \textbf{W1.} Message envelope format (from-DID, to-DID, type,
+        payload hash, signature, nonce); signature scheme; freeze.
+  \item \textbf{W2.} Envelope + sign/verify library; unit tests
+        (tamper, replay, wrong signer).
+  \item \textbf{W3.} M2: \SP{16}$\to$\SP{20} alerts and
+        \SP{20}$\to$\SP{22} decisions flow over messaging on the
+        testbed.
+  \item \textbf{W4.} Replay + Sybil tests; throughput (messages/s);
+        key-rotation procedure.
+  \item \textbf{W5.} M4: paper + demo (a tampered message rejected and
+        logged).
+\end{itemize}
+\textbf{Deliverable.} Messaging library + tests.
+
+\sphead{13}{task market}{\mext}
+\textbf{Goal.} Agents post tasks (e.g.\ ``triage this artifact''), others
+accept; an on-chain escrow settles on completion.
+\textbf{Interfaces.} Exposes: \code{ITaskMarket}. Consumes: \SP{6},
+\SP{9}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{dwork1993pricing}.
+\begin{itemize}
+  \item \textbf{W1.} Task + escrow state machine; fee rules; freeze.
+  \item \textbf{W2.} Contract + unit tests (post, accept, complete,
+        dispute, timeout).
+  \item \textbf{W3.} M2: a triage task (\SP{19}-style) runs through the
+        market on the testbed.
+  \item \textbf{W4.} Dispute + griefing tests; escrow safety.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Market contract + client + tests.
+
+\sphead{14}{verified knowledge base}{\mext}
+\textbf{Goal.} A shared KB (IoCs, TTP notes, policies) whose entries carry
+provenance (author, evidence hash, expiry) that is checked on read.
+\textbf{Interfaces.} Exposes: \code{IKB} (\code{put}, \code{get},
+provenance-check). Consumes: \SP{1}, \SP{5}.
+\textbf{Difficulty:} \difficulty{2}\quad
+\textbf{Readings:} \cite{calvaresi2018multiagent}.
+\begin{itemize}
+  \item \textbf{W1.} Entry schema + provenance rule (an entry is trusted
+        iff its author is admitted and its evidence is anchored).
+  \item \textbf{W2.} KB contract + read-time verification; unit tests
+        (stale, unanchored, revoked author).
+  \item \textbf{W3.} M2: \SP{16}/\SP{20} read and write KB entries on the
+        testbed.
+  \item \textbf{W4.} Poisoning tests: entries from a compromised author
+        are quarantined.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} KB + tests.
+
+\sphead{15}{verifiable inference}{\mext}
+\textbf{Goal.} Prove that a given model produced a given output (zkML or
+TEE attestation), so a judgment carries provenance proof. It does
+\emph{not} prove the inputs were genuine or the conclusion true.
+\textbf{Interfaces.} Exposes: \code{IInferenceProof}. Consumes: \SP{11}.
+\textbf{Difficulty:} \difficulty{5}\quad
+\textbf{Readings:} \cite{kang2022zkml,groth2016size}.
+\begin{itemize}
+  \item \textbf{W1.} Choose a route (zkML circuit for a small model, or
+        TEE attestation); feasibility plan + interface.
+  \item \textbf{W2.} End-to-end proof for a toy model (a small
+        classifier); verifier contract.
+  \item \textbf{W3.} M2: a \SP{20} analyst can attach a proof to its vote
+        (optional path).
+  \item \textbf{W4.} Cost/latency measurements; soundness discussion
+        (what the proof does and does not cover).
+  \item \textbf{W5.} M4: paper (route, measurements, limits) + demo.
+\end{itemize}
+\textbf{Deliverable.} Prover + verifier + measurements.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{4}\ Detection agents}
+
+\sphead{16}{network IDS}{\mmain}
+\textbf{Goal.} Sentinel agents that detect attacks on the test network
+(scans, C\&C-like flows, DDoS-like volume) and open \code{Alert}s
+on-chain; a generalisation of the lab's \code{Sentinel} to real
+datasets.
+\textbf{Interfaces.} Exposes: \code{Alert} (indicator, severity, evidence
+hash, source DID). Consumes: \SP{2}, \SP{12}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{meng2018intrusion,sharafaldin2018toward,
+moustafa2015unsw}.
+\begin{itemize}
+  \item \textbf{W1.} Detection design: features + rules for the test
+        traffic and for CIC-IDS2017; alert schema frozen (matches the
+        framework).
+  \item \textbf{W2.} Detector + alert opener via the SDK; unit tests on a
+        labelled slice (F1 on the slice).
+  \item \textbf{W3.} M2: sentinels from two orgs detect the testbed
+        attack; alerts flow to \SP{20}.
+  \item \textbf{W4.} Evaluate on CIC-IDS2017 / UNSW-NB15: F1, false
+        positive rate, latency; ablate features.
+  \item \textbf{W5.} M4: paper (dataset, metrics, honest limitations) +
+        demo.
+\end{itemize}
+\textbf{Deliverable.} Sentinel agent + dataset evaluation + paper.
+
+\sphead{17}{log analysis}{\mext}
+\textbf{Goal.} Parse and aggregate system/application logs into
+detections that feed the \code{Alert} stream.
+\textbf{Interfaces.} Consumes: \SP{16}.
+\textbf{Difficulty:} \difficulty{2}\quad
+\textbf{Readings:} \cite{meng2018intrusion}.
+\begin{itemize}
+  \item \textbf{W1.} Log sources + parsing plan; rule list; alert
+        mapping.
+  \item \textbf{W2.} Parser + correlator; unit tests on synthetic logs.
+  \item \textbf{W3.} M2: a log-based detection raises a real alert on
+        the testbed.
+  \item \textbf{W4.} Noise evaluation: false-positive rate on a normal
+        workload.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Log detector + tests.
+
+\sphead{18}{phishing/URL}{\mext}
+\textbf{Goal.} Detect malicious URLs and phishing in traffic and in the
+content agents process.
+\textbf{Interfaces.} Consumes: \SP{16}.
+\textbf{Difficulty:} \difficulty{2}\quad
+\textbf{Readings:} \cite{conti2018survey}.
+\begin{itemize}
+  \item \textbf{W1.} Feature design (URL statistics, reputation,
+        lexical); model choice (rules + small classifier).
+  \item \textbf{W2.} Detector + tests on a labelled URL set.
+  \item \textbf{W3.} M2: feeds the alert stream.
+  \item \textbf{W4.} Evaluate on a phishing benchmark; evasion tests
+        (homoglyphs, encodings).
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Detector + evaluation.
+
+\sphead{19}{malware triage}{\mext}
+\textbf{Goal.} Triage suspicious artifacts (hashes, files) against IoCs
+(\SP{21}) and signatures, producing a verdict and an \code{Alert}.
+\textbf{Interfaces.} Consumes: \SP{16}, \SP{21}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{atzei2017survey}.
+\begin{itemize}
+  \item \textbf{W1.} Triage pipeline design (hash lookup $\to$
+        signatures $\to$ sandbox); verdict schema.
+  \item \textbf{W2.} Pipeline + tests on a small sample set.
+  \item \textbf{W3.} M2: triage an artifact from a testbed incident; an
+        IoC hit auto-alerts.
+  \item \textbf{W4.} Evaluation (precision/recall on samples); sandbox
+        timeout handling.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Triage pipeline + tests.
+
+\sphead{20}{collaborative validation}{\mmain}
+\textbf{Goal.} The judgment-consensus core: analyst agents validate a
+detection by commit-reveal, reputation-weighted voting (the lab's
+\code{AlertConsensus}, made robust and multi-org).
+\textbf{Interfaces.} Exposes: \code{Decision} (status, tally, action
+tier). Consumes: \SP{3}, \SP{16}, \SP{8}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{calvaresi2018multiagent,motwani2024secret}.
+\begin{itemize}
+  \item \textbf{W1.} Consensus parameter design (committee, phases,
+        weights, disputes); freeze the \code{Decision} schema.
+  \item \textbf{W2.} Contract (generalised \code{AlertConsensus}) + unit
+        tests (phases, weights, edge cases).
+  \item \textbf{W3.} M2: the full lab scenario on the QBFT testbed: open
+        $\to$ commit $\to$ reveal $\to$ finalize $\to$ reputation
+        update.
+  \item \textbf{W4.} Byzantine scenarios (1 of 3, 2 of 3; colluding pair;
+        self-voter); measure decision correctness + reputation damping.
+  \item \textbf{W5.} M4: paper (threshold analysis + measurements) +
+        demo.
+\end{itemize}
+\textbf{Deliverable.} Consensus contract + tests + analysis.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{5}\ Intel \& response}
+
+\sphead{21}{STIX/IoC registry}{\mmain}
+\textbf{Goal.} An on-chain registry of indicators of compromise (IPs,
+domains, hashes) shared across organisations, with confidence and
+provenance; STIX-inspired objects.
+\textbf{Interfaces.} Exposes: \code{IoC} schema +
+\code{IIoCRegistry}. Consumes: \SP{1}, \SP{20}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{alexopoulos2017towards}.
+\begin{itemize}
+  \item \textbf{W1.} IoC object model (type, value, confidence, reported
+        by, expiry); STIX mapping; freeze.
+  \item \textbf{W2.} Registry contract + SDK helpers; unit tests
+        (publish, lookup, expire, confidence update).
+  \item \textbf{W3.} M2: a \SP{16} alert seeds an IoC; \SP{19} looks it
+        up; cross-org sharing works.
+  \item \textbf{W4.} Poisoning tests (a bad IoC down-weighted through
+        \SP{8} reputation); scale (lookup cost).
+  \item \textbf{W5.} M4: paper + demo (a fresh IoC shared between two
+        orgs live).
+\end{itemize}
+\textbf{Deliverable.} IoC registry + tests.
+
+\sphead{22}{SOAR playbooks}{\mmain}
+\textbf{Goal.} Playbooks that turn a confirmed \code{Decision} into a
+bounded, tiered response (\code{Monitor}/\code{RateLimit}/\code{BlockIP}
+in the lab; tiers map to autonomy levels).
+\textbf{Interfaces.} Exposes: \code{IResponsePlaybook}
+(\code{trigger}, \code{reportExecuted}, event \code{ActionRequested}).
+Consumes: \SP{20}, \SP{23}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{conti2018survey}.
+\begin{itemize}
+  \item \textbf{W1.} Playbook model (decision $\to$ action tier by
+        severity, IoC confidence and policy); freeze (cf.\ the lab's
+        \code{ResponsePlaybook}).
+  \item \textbf{W2.} Playbook contract + unit tests (tier selection,
+        only-consensus-can-trigger, executed-once).
+  \item \textbf{W3.} M2: confirmed alerts trigger the right action on
+        the testbed; \code{ActionResult}s are reported.
+  \item \textbf{W4.} Wrong-action tests (a playbook bug caught by tests
+        and by \SP{27} policy); replay (double execution impossible).
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Playbook engine + tests.
+
+\sphead{23}{SDN/firewall enforcement}{\mmain}
+\textbf{Goal.} The effectors: execute responses on the test network
+(Mininet/SDN rules or nftables) and report results on-chain.
+\textbf{Interfaces.} Exposes: \code{Enforcer} (\code{execute},
+\code{verify}, result hash). Consumes: \SP{22}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{kreutz2015sdn,lantz2010network}.
+\begin{itemize}
+  \item \textbf{W1.} Enforcement design: Mininet (OpenFlow) + local
+        nftables mode; action$\to$rule mapping; safety (scoped rules,
+        auto-expiry).
+  \item \textbf{W2.} Enforcer agent + tests (rule applied, traffic really
+        blocked, rule expires).
+  \item \textbf{W3.} M2: a \code{BlockIP} from \SP{22} actually blocks
+        the testbed attacker (measured).
+  \item \textbf{W4.} Effect verification (post-enforcement traffic
+        checks); failure handling (SDN controller down); cost (rule
+        count).
+  \item \textbf{W5.} M4: paper (enforcement model + measurements) + demo
+        (an attack stopped live).
+\end{itemize}
+\textbf{Deliverable.} Enforcer + tests + measurements.
+
+\sphead{24}{vulnerability \& patch}{\mext}
+\textbf{Goal.} Track known vulnerabilities (from IoC/CVE feeds) and
+trigger patch/mitigation actions through the playbook.
+\textbf{Interfaces.} Consumes: \SP{21}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{atzei2017survey}.
+\begin{itemize}
+  \item \textbf{W1.} Vulnerability object + scan plan (nmap/Nuclei on the
+        testbed); action mapping.
+  \item \textbf{W2.} Scanner + tracker; unit tests.
+  \item \textbf{W3.} M2: a planted vulnerability is found and mitigated
+        via \SP{22}/\SP{23}.
+  \item \textbf{W4.} False-positive rate; patch-action safety.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Vulnerability tracker + tests.
+
+\sphead{25}{deception}{\mext}
+\textbf{Goal.} Deploy decoys (honeypots, fake assets) on the test network
+to observe and deflect attackers; any contact is a high-confidence
+\code{Alert}.
+\textbf{Interfaces.} Consumes: \SP{23}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{motwani2024secret}.
+\begin{itemize}
+  \item \textbf{W1.} Deception design: decoy types, placement, alert-on-
+        contact; safety (no production data).
+  \item \textbf{W2.} Decoy agent + tests (contact $\to$ alert; no false
+        positives on normal traffic).
+  \item \textbf{W3.} M2: a testbed attacker touching a decoy is caught
+        and isolated.
+  \item \textbf{W4.} Evasion tests (an attacker avoiding decoys);
+        deflection measurement.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Decoys + tests.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{6}\ Data \& privacy}
+
+\sphead{26}{integrity monitoring}{\mext}
+\textbf{Goal.} Continuous, hash-based integrity monitoring of critical
+files/records; drift raises an \code{Alert} (anchored via \SP{5}).
+\textbf{Interfaces.} Consumes: \SP{5}, \SP{34}.
+\textbf{Difficulty:} \difficulty{2}\quad
+\textbf{Readings:} \cite{merkle1988signature}.
+\begin{itemize}
+  \item \textbf{W1.} Monitored set + hash policy (baseline, cadence,
+        on-change).
+  \item \textbf{W2.} Monitor agent + tests (a tamper is detected within
+        the cadence).
+  \item \textbf{W3.} M2: a tampered testbed file raises a real alert.
+  \item \textbf{W4.} Performance (hashing cost); alert fatigue
+        (rate-limiting).
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Monitor + tests.
+
+\sphead{27}{ABAC policy}{\mmain}
+\textbf{Goal.} Attribute-based access-control policy as on-chain code:
+\code{evaluate(action, subject, resource, context) $\to$ allow/deny};
+every \SP{11} act is gated by it; humans (via \SP{36}) govern it.
+\textbf{Interfaces.} Exposes: \code{IPolicyEngine} (\code{evaluate},
+\code{version}, \code{publish}). Consumes: \SP{7}, \SP{36}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{nist2023airmf,szabo1997formalizing}.
+\begin{itemize}
+  \item \textbf{W1.} Policy language design (attributes, rules, tiers);
+        who may publish (\SP{36} governance); freeze.
+  \item \textbf{W2.} Policy contract + evaluator; unit tests (allow,
+        deny, tier escalation requires consent).
+  \item \textbf{W3.} M2: \SP{11}'s runtime gates every act; a denied act
+        is refused and logged (\SP{34}).
+  \item \textbf{W4.} Policy-bug tests (crafted contexts that try to
+        bypass); versioning/rollback; cost (evaluate gas).
+  \item \textbf{W5.} M4: paper (policy language + security discussion) +
+        demo (a denied action, live).
+\end{itemize}
+\textbf{Deliverable.} Policy engine + tests.
+
+\sphead{28}{ZK evidence sharing}{\mext}
+\textbf{Goal.} Share evidence between organisations without revealing
+raw data (e.g.\ prove ``this log contains a match'' without revealing
+the log).
+\textbf{Interfaces.} Consumes: \SP{5}, \SP{15}.
+\textbf{Difficulty:} \difficulty{5}\quad
+\textbf{Readings:} \cite{groth2016size,bensasson2014zerocash,
+zyskind2015decentralizing}.
+\begin{itemize}
+  \item \textbf{W1.} Choose the statement to prove + the proof system
+        (Groth16/STARK); feasibility plan.
+  \item \textbf{W2.} Circuit for a toy statement; prove/verify pipeline.
+  \item \textbf{W3.} M2: two testbed orgs verify a shared IoC hit
+        without exchanging raw logs.
+  \item \textbf{W4.} Cost/latency; soundness notes.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Proof pipeline + measurements.
+
+\sphead{29}{federated learning}{\mext}
+\textbf{Goal.} Jointly train a detection model across organisations
+without sharing raw traffic (FedAvg + Byzantine-robust aggregation).
+\textbf{Interfaces.} Consumes: \SP{16}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{weng2021deepchain,kim2020blockchained,
+blanchard2017machine}.
+\begin{itemize}
+  \item \textbf{W1.} FL design: rounds, aggregation (median/Krum),
+        on-chain commitment of model deltas.
+  \item \textbf{W2.} FL trainer + tests on two or three org slices of
+        CIC-IDS2017.
+  \item \textbf{W3.} M2: the joint model beats the single-org baseline.
+  \item \textbf{W4.} Byzantine-worker test (a poisoned worker is damped
+        by the aggregator); communication cost.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} FL pipeline + evaluation.
+
+\sphead{30}{PII redaction / DLP}{\mext}
+\textbf{Goal.} Redact PII from evidence before it is shared or anchored;
+enforce data-loss-prevention policy (what may leave an organisation).
+\textbf{Interfaces.} Consumes: \SP{27}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{zyskind2015decentralizing}.
+\begin{itemize}
+  \item \textbf{W1.} PII taxonomy + redaction rules; DLP policy
+        mapping.
+  \item \textbf{W2.} Redactor + tests (PII detected and redacted; a DLP
+        violation is blocked).
+  \item \textbf{W3.} M2: an alert's evidence is auto-redacted before
+        cross-org sharing.
+  \item \textbf{W4.} Redaction quality (recall/precision); bypass tests
+        (obfuscation).
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Redactor + DLP gate + tests.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{7}\ Safety \& robustness}
+
+\sphead{31}{injection guard}{\mmain}
+\textbf{Goal.} Defend the agents themselves against prompt injection
+(direct and indirect: in logs, URLs and evidence the agents process), so
+a compromised input cannot make an agent lie or act.
+\textbf{Interfaces.} Consumes: \SP{11}, \SP{12}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{greshake2023indirect,nist2023airmf,
+motwani2024secret}.
+\begin{itemize}
+  \item \textbf{W1.} Threat model (injection vectors through agent
+        inputs); defence design (input isolation, instruction hierarchy,
+        output validation, canaries).
+  \item \textbf{W2.} Guard module (filter + validator) + a test suite of
+        injection samples.
+  \item \textbf{W3.} M2: the guard wraps the \SP{11}/\SP{20} agents on
+        the testbed; injected payloads are blocked.
+  \item \textbf{W4.} Adversarial evaluation: an attacker
+        (\SP{33}-style) tries to inject; measure block rate + residual
+        risk.
+  \item \textbf{W5.} M4: paper (threat model + measured defences) + demo
+        (a live injection blocked).
+\end{itemize}
+\textbf{Deliverable.} Guard + evaluation suite.
+
+\sphead{32}{Byzantine agent detection}{\mext}
+\textbf{Goal.} Detect compromised/Byzantine agents from behaviour
+(vote-vs-evidence divergence, timing, collusion) and trigger
+reputation/slashing.
+\textbf{Interfaces.} Consumes: \SP{8}, \SP{20}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{lamport1982byzantine,motwani2024secret}.
+\begin{itemize}
+  \item \textbf{W1.} Detector design: signals (vote-vs-evidence
+        divergence, collusion clusters); thresholds.
+  \item \textbf{W2.} Detector + tests (a planted Byzantine agent is
+        flagged within $n$ alerts).
+  \item \textbf{W3.} M2: on the testbed a flagged agent is damped
+        (\SP{8}) and reported.
+  \item \textbf{W4.} False-positive control (an honest-but-wrong agent is
+        not flagged); detection latency.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Detector + evaluation.
+
+\sphead{33}{red-team agent}{\mext}
+\textbf{Goal.} An agent that adversarially tests the running system
+(scans, injections, IoC poisoning, vote manipulation) in the controlled
+testbed and reports findings.
+\textbf{Interfaces.} Consumes: \SP{11}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{motwani2024secret}.
+\begin{itemize}
+  \item \textbf{W1.} Attack catalogue (per WP: scan, injection, IoC
+        poisoning, vote manipulation); rules of engagement (testbed
+        only).
+  \item \textbf{W2.} Attack modules + orchestration; unit tests that each
+        attack runs safely.
+  \item \textbf{W3.} M2: a full red-team run against the testbed;
+        findings feed \SP{31}/\SP{32}.
+  \item \textbf{W4.} Measure defence rates before/after fixes.
+  \item \textbf{W5.} M4: paper (findings + defence improvements) + demo.
+\end{itemize}
+\textbf{Deliverable.} Red-team harness + report.
+
+\sphead{34}{audit trail}{\mmain}
+\textbf{Goal.} An append-only, hash-chained, verifiable log of every
+act, decision, enforcement and reputation change; the accountability and
+dispute substrate.
+\textbf{Interfaces.} Exposes: \code{IAuditLog} (\code{append},
+\code{verify}, \code{query}). Consumes: \SP{1}, \SP{11}, \SP{20}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{haber1991timestamp}.
+\begin{itemize}
+  \item \textbf{W1.} Entry schema (who, what, when, tx ref, hash);
+        chaining rule (each entry hashes the previous); freeze.
+  \item \textbf{W2.} Audit contract + writer; unit tests (tamper
+        detected, chain verifies, query works).
+  \item \textbf{W3.} M2: \SP{11} acts, \SP{20} decisions and \SP{23}
+        enforcement all land in the trail.
+  \item \textbf{W4.} Scale (entry rate, gas); a dispute use-case
+        (replaying one incident from the trail).
+  \item \textbf{W5.} M4: paper + demo (a full incident reconstructed
+        from the trail).
+\end{itemize}
+\textbf{Deliverable.} Audit log + tests.
+
+\sphead{35}{model \& prompt registry}{\mext}
+\textbf{Goal.} A registry of approved models/prompts (hash + version +
+attestation) used by \SP{10} admission and the \SP{31} guard.
+\textbf{Interfaces.} Consumes: \SP{6}, \SP{11}.
+\textbf{Difficulty:} \difficulty{2}\quad
+\textbf{Readings:} \cite{conway2024opml,kang2022zkml}.
+\begin{itemize}
+  \item \textbf{W1.} Registry schema (model id, hash, prompt version,
+        approver); attestation format.
+  \item \textbf{W2.} Contract + CLI; unit tests.
+  \item \textbf{W3.} M2: an agent's model is checked at admission; a
+        runtime model swap is refused.
+  \item \textbf{W4.} Bypass tests (a hash swap is caught); versioning.
+  \item \textbf{W5.} M4: paper + demo.
+\end{itemize}
+\textbf{Deliverable.} Registry + tests.
+
+% ---------------------------------------------------------------------------
+\subsection{\WP{8}\ Governance \& integration}
+
+\sphead{36}{DAO governance}{\mmain}
+\textbf{Goal.} Humans set and change the rules: committees, on-chain
+voting with quorum, and multi-party breakers (pause, override, key
+rotation) --- including the owner-org consent for tier-3 actions.
+\textbf{Interfaces.} Exposes: \code{IGovernance} (\code{propose},
+\code{vote}, \code{execute}, breakers). Consumes: \SP{8}, \SP{34},
+\SP{27}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{szabo1997formalizing,buterin2014ethereum}.
+\begin{itemize}
+  \item \textbf{W1.} Governance model (who votes: org delegates, weighted
+        by \SP{8}; quorum; timelocks; breaker rules --- no single human
+        can trip a breaker alone).
+  \item \textbf{W2.} Governance contract (propose, vote, execute,
+        breakers) + unit tests.
+  \item \textbf{W3.} M2: a policy change (\SP{27}) goes through a real
+        vote on the testbed; a tier-3 action requires org consent.
+  \item \textbf{W4.} Governance attacks (bribery analysis, rogue
+        delegate, timelock race); breaker drill (multi-party pause works,
+        one party cannot).
+  \item \textbf{W5.} M4: paper (governance model + attack analysis) +
+        demo (a live vote changes policy).
+\end{itemize}
+\textbf{Deliverable.} Governance contract + tests.
+
+\sphead{37}{testbed}{\mmain}
+\textbf{Goal.} The shared testbed everything runs on: in-process EVM for
+fast tests, the local QBFT network (\SP{1}), a Mininet test network with
+planted attack traffic, and the harness.
+\textbf{Interfaces.} Exposes: testbed images + harness API.
+Consumes: \SP{1}, \SP{2}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{lantz2010network}.
+\begin{itemize}
+  \item \textbf{W1.} Testbed architecture: nodes, traffic generators,
+        attack-scenario library; harness API (provision, run scenario,
+        collect).
+  \item \textbf{W2.} Bring up a 3-org testbed (2 sentinels, 3 analysts,
+        1 responder); scenario scripts.
+  \item \textbf{W3.} M2: every MAIN WP provisions and runs its
+        integration test on the testbed.
+  \item \textbf{W4.} Stability + documentation; the scenario catalogue
+        (scan, DDoS-like, phishing, injection, Byzantine agent).
+  \item \textbf{W5.} M4: paper (testbed design + scenario catalogue) +
+        the harness the final demo runs on.
+\end{itemize}
+\textbf{Deliverable.} Testbed + harness + scenarios.
+
+\sphead{38}{benchmarks}{\mmain}
+\textbf{Goal.} Baselines and metrics so every claim is honest: single
+agent; MAS without the ledger; ablations. Metrics: F1, false-block rate,
+MTTR, attack-success rate, cost per alert.
+\textbf{Interfaces.} Exposes: benchmark harness + metric definitions.
+Consumes: \SP{37}, \SP{16}, \SP{20}.
+\textbf{Difficulty:} \difficulty{3}\quad
+\textbf{Readings:} \cite{sharafaldin2018toward,moustafa2015unsw}.
+\begin{itemize}
+  \item \textbf{W1.} Metric definitions (precise and reproducible) +
+        baseline design; freeze the metric schema.
+  \item \textbf{W2.} Harness (run a scenario, collect metrics, tabulate)
+        + unit tests.
+  \item \textbf{W3.} M2: run the full pipeline against the single-agent
+        baseline; first honest numbers.
+  \item \textbf{W4.} Full evaluation matrix (all MAIN scenarios
+        $\times$ baselines $\times$ ablations); cost measurements
+        (gas per alert).
+  \item \textbf{W5.} M4: the course benchmark report (the numbers every
+        paper cites) + methodology paper.
+\end{itemize}
+\textbf{Deliverable.} Harness + evaluation report.
+
+\sphead{39}{scaling}{\mext}
+\textbf{Goal.} Scale-out of the chain and the agents: throughput,
+latency and cost as the number of agents and organisations grows.
+\textbf{Interfaces.} Consumes: \SP{1}.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{croman2016scaling}.
+\begin{itemize}
+  \item \textbf{W1.} Scaling plan: load model, targets ($n$ agents,
+        $m$ alerts/min), measurement design.
+  \item \textbf{W2.} Load generator + measurement tooling.
+  \item \textbf{W3.} M2: measure at 5, 10 and 20 agents; identify the
+        bottleneck.
+  \item \textbf{W4.} One optimisation (batching, sharding, cheaper
+        anchoring); measure the delta.
+  \item \textbf{W5.} M4: paper (scaling curves + bottleneck analysis).
+\end{itemize}
+\textbf{Deliverable.} Scaling study.
+
+\sphead{40}{integration \& demo}{\mmain}
+\textbf{Goal.} Assemble all MAIN components into the end-to-end system
+and the final demo (integration lead): an attack is detected,
+validated, decided, acted on and audited, under human governance, in
+front of the class.
+\textbf{Interfaces.} Exposes: the demo + the integration pipeline.
+Consumes: all MAIN sub-projects.
+\textbf{Difficulty:} \difficulty{4}\quad
+\textbf{Readings:} \cite{calvaresi2018multiagent,salah2019blockchain}.
+\begin{itemize}
+  \item \textbf{W1.} Integration architecture: component graph, deploy
+        order, demo script (three scenarios); risk register.
+  \item \textbf{W2.} Wire the MAIN spine on the testbed
+        (\SP{16}$\to$\SP{20}$\to$\SP{3}$\to$\SP{22}$\to$\SP{23}); the
+        CI pipeline for the whole system.
+  \item \textbf{W3.} M2: first end-to-end run (a scan detected
+        $\to$ blocked); integration bug-bash.
+  \item \textbf{W4.} Harden the demo (three scenarios, including a
+        Byzantine agent and a live \SP{36} policy change);
+        attack-success measurements with \SP{38}.
+  \item \textbf{W5.} M4: the final demo + the system paper
+        (architecture, results, limitations, future work).
+\end{itemize}
+\textbf{Deliverable.} Integrated system + demo + paper.
+
+% ===========================================================================
+\section{The weekly report}\label{sec:report}
+
+Once a week, every student submits exactly one report, using this
+template. It is the single place where you show what you did, what you
+learned, and what you contributed.
+
+\begin{plainbox}
+\begin{lstlisting}[style=sh]
+# SP{NN} --- Week {N} report   (once per student, once per week)
+Student / sub-project :
+Done this week        : <what changed, with commit / PR links>
+Interfaces            : honoured as frozen? change requested? which?
+CI                    : green / red  (link)  --- which tests
+Integration           : which sub-projects did you test against?
+Blockers / risks      : <none, or what needs help>
+Next week             : <1--3 bullets>
+Contribution          : PR #{...}  --- merged <date>
+\end{lstlisting}
+\end{plainbox}
+
+\begin{itemize}
+  \item \textbf{Due} every Friday before the deadline; \textbf{one}
+        report per student per week (the ``report once'' of the rhythm).
+  \item Every report must reference at least one commit or PR; a report
+        without links is marked \emph{no contribution}.
+  \item \textbf{Contribute} means a merged change that keeps CI green;
+        the integration lead (\SP{40}) reviews MAIN-spine merges.
+  \item Late or missing reports cost the weekly contribution points.
+\end{itemize}
+
+% ===========================================================================
+\section{Grading}\label{sec:grading}
+
+Per student, per sub-project.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l c X X@{}}
+  \toprule
+  \textbf{Component} & \textbf{Wt.} & \textbf{Full marks} &
+    \textbf{Typical deductions} \\
+  \midrule
+  Design \& interfaces (M1) & 15 &
+    Clear design doc; minimal, testable interfaces frozen in the repo;
+    threat model for security specs &
+    Interfaces change after M1 without a change request; missing
+    threat model \\
+  Implementation (W2--W4) & 35 &
+    The component does its job, cleanly, on the shared testbed; readable,
+    typed, documented code &
+    Does not run on the testbed; hard-codes instead of using the
+    framework \\
+  Testing \& evaluation (W3--W4) & 20 &
+    Unit + integration tests; honest evaluation against the \SP{38}
+    baselines, limitations stated &
+    Tests that assert nothing; evaluation without a baseline \\
+  Integration (ongoing) & 15 &
+    Integrates from W3 (exposes/consumes the schemas); WP integration
+    test passes; merges keep CI green &
+    Integrates only in W5; breaks others' CI \\
+  Report \& presentation (W5) & 15 &
+    Weekly reports complete; short paper honest about what its results
+    do \emph{not} prove; reliable demo part &
+    Missing reports; overclaiming \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keyidea}
+  Honesty is graded. A small, well-measured, well-integrated component
+  outscores a large one whose numbers nobody can reproduce.
+\end{keyidea}
+
+% ===========================================================================
+\section{Further reading}
+
+\textbf{Must read}
+\begin{itemize}
+  \item Calvaresi \etal, \emph{Multi-Agent Systems and Blockchain}
+        \cite{calvaresi2018multiagent}.
+  \item Meng \etal, \emph{When Intrusion Detection Meets Blockchain}
+        \cite{meng2018intrusion}.
+  \item Salah \etal, \emph{Blockchain for AI} \cite{salah2019blockchain}.
+\end{itemize}
+\textbf{Recommended}
+\begin{itemize}
+  \item Kamvar \etal, \emph{EigenTrust} \cite{kamvar2003eigentrust};
+        J{\o}sang \& Ismail, \emph{The Beta Reputation System}
+        \cite{josang2002beta}.
+  \item Conway \etal, \emph{opML} \cite{conway2024opml}; Kang \etal,
+        \emph{zkML} \cite{kang2022zkml}.
+  \item Greshake \etal, \emph{Not what you've signed up for:
+        Composite Prompt Injection} \cite{greshake2023indirect}; NIST
+        \emph{AI Risk Management Framework} \cite{nist2023airmf}.
+\end{itemize}
+\textbf{Going deeper}
+\begin{itemize}
+  \item Alexopoulos \etal, \emph{Blockchain-Based Collaborative IDS}
+        \cite{alexopoulos2017towards}.
+  \item Kim \etal, \emph{Blockchained On-Device FL}
+        \cite{kim2020blockchained}; Weng \etal, \emph{DeepChain}
+        \cite{weng2021deepchain}; Blanchard \etal,
+        \emph{Byzantine-Tolerant Gradient Descent}
+        \cite{blanchard2017machine}.
+  \item Motwani \etal, \emph{Secret Collusion among AI Agents}
+        \cite{motwani2024secret}.
+\end{itemize}
+\textbf{Testbeds and data}
+\begin{itemize}
+  \item Lantz \etal, \emph{Mininet} \cite{lantz2010network}; Kreutz
+        \etal, \emph{SDN survey} \cite{kreutz2015sdn}.
+  \item CIC-IDS2017 \cite{sharafaldin2018toward}; UNSW-NB15
+        \cite{moustafa2015unsw}.
+\end{itemize}
+
+\newpage
+\printbibliography[heading=none]
+
+\end{document}

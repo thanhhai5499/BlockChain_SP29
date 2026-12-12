@@ -1,0 +1,248 @@
+% ===================== Section 3: Multi-agent systems (10) ==================
+\weeksection{Multi-Agent Systems}{Why many agents, organisation patterns, frameworks, debate and voting, MCP and A2A, and the coordination problems a blockchain can solve.}
+
+\begin{frame}{Why multiple agents?}{The case for teams}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Specialisation}: network, endpoint, identity and threat-intel experts with focused prompts, tools and data.
+        \item \textbf{Parallelism}: investigate many alerts at once.
+        \item \textbf{Cross-checking}: independent agents catch each other's errors.
+        \item \textbf{Separation of duties}: the agent that proposes an action is not the one that approves it.
+        \item \textbf{Organisational boundaries}: each organisation runs its own agents on its own data.
+      \end{itemize}
+      \begin{attackbox}{costs}
+        \footnotesize More agents means more tokens, more messages, more coordination failures, and a larger attack surface. Add agents only where they add independent information or separation of duties.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acagent,minimum size=0.9cm] (s) {\tiny sentinel};
+        \node[acagent,minimum size=0.9cm,right=0.9cm of s] (an) {\tiny analyst};
+        \node[acagent,minimum size=0.9cm,below=0.7cm of s] (au) {\tiny auditor};
+        \node[acagent,minimum size=0.9cm,below=0.7cm of an] (r) {\tiny responder};
+        \draw[acmsg] (s) -- node[aclabel,above]{alert} (an);
+        \draw[acmsg] (an) -- node[aclabel,right]{verdict} (r);
+        \draw[acmsg] (r) -- node[aclabel,below]{action log} (au);
+        \draw[acmsg] (au) -- node[aclabel,left]{review} (s);
+      \end{tikzpicture}
+      \par\scriptsize The five \projectname{} roles (with \emph{validator}) recur in Week~6.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Organisation patterns}{How agents coordinate}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X X@{}}
+    \toprule
+    \textbf{Pattern} & \textbf{How it works} & \textbf{Strength} & \textbf{Weakness} \\
+    \midrule
+    Orchestrator--workers & A lead agent decomposes the task and delegates & Simple control, easy to debug & Lead is a single point of failure and trust \\
+    Choreography (peer-to-peer) & Agents react to each other's messages & Resilient, scalable & Hard to reason about globally \\
+    Blackboard & Agents read and write a shared workspace & Loose coupling, shared state & Who controls the board? \\
+    Market (contract net) & Tasks announced; agents bid; best bid wins & Efficient allocation & Gaming, collusion \\
+    Debate / jury & Agents argue, then vote or a judge decides & Better factuality & Correlated errors, persuasion \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    A blockchain is a \textbf{blackboard nobody controls}: a shared workspace with agreed ordering, access rules in contracts, and a permanent record. Markets (\SP{13}) and juries (\SP{20}) can be built on top of it.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Multi-agent frameworks}{A fast-moving landscape}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}l X@{}}
+        \toprule
+        \textbf{Framework} & \textbf{Core abstraction} \\
+        \midrule
+        AutoGen \cite{wu2023autogen} & Conversable agents exchanging messages; group chats \\
+        MetaGPT \cite{hong2024metagpt} & Roles following standard operating procedures (SOPs) \\
+        LangGraph & Agents as nodes in a state graph with explicit transitions \\
+        CrewAI & Role-based crews with tasks and processes \\
+        Native SDK loops & Your own loop around a model API's tool use \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{keyidea}
+        Frameworks come and go; the \textbf{patterns} stay. Choose a framework that makes state, transitions and tool permissions \textbf{explicit} and testable.
+      \end{keyidea}
+      \begin{projectbox}{SP11}
+        \footnotesize The agent runtime may use any framework, but must expose the same interfaces: a signed \code{AgentMessage}, a chain client, and the guard hooks.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Debate and voting}{Many minds, one answer}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Multi-agent debate} \cite{du2024debate}: several model instances propose answers, read each other's reasoning over a few rounds, and converge. This improved factuality and reasoning in the authors' experiments.
+        \item \textbf{Majority vote / self-consistency} \cite{wang2023selfconsistency}: independent samples, then the most common answer.
+        \item \textbf{Judge}: a separate agent picks the best-argued answer.
+      \end{itemize}
+      \textbf{Condorcet's intuition}: if voters are independent and each is right with probability $p > 0.5$, majority accuracy approaches 1 as the number of voters grows.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=5.8cm,height=3.8cm,xlabel={\scriptsize voters $n$},ylabel={\scriptsize majority accuracy},
+            ymin=0.5,ymax=1.02,xtick={1,3,5,7,9,11},tick label style={font=\tiny},legend style={font=\tiny,at={(0.98,0.02)},anchor=south east}]
+          \addplot[acTeal,thick,mark=*,mark size=1pt] coordinates {(1,0.7) (3,0.784) (5,0.837) (7,0.874) (9,0.901) (11,0.922)};
+          \addplot[acRed,thick,dashed] coordinates {(1,0.7) (3,0.72) (5,0.73) (7,0.735) (9,0.738) (11,0.74)};
+          \legend{independent, correlated (sketch)}
+        \end{axis}
+      \end{tikzpicture}
+      \begin{attackbox}{the catch}
+        \footnotesize Agents on the same model share errors, and debate lets a confident wrong agent \emph{persuade} the others. Independence matters more than headcount: use commit-reveal and model diversity.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Agent communication protocols}{From FIPA to MCP and A2A}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X X@{}}
+    \toprule
+    & \textbf{FIPA-ACL / KQML} & \textbf{MCP} \cite{mcp2025spec} & \textbf{A2A} \cite{a2a2025spec} \\
+    \midrule
+    Era & 1990s--2000s & 2024-- (introduced by Anthropic, now an open standard) & 2025-- (introduced by Google, now a Linux Foundation project) \\
+    Connects & Agent $\leftrightarrow$ agent & Model application $\leftrightarrow$ \textbf{tools and context} & Agent $\leftrightarrow$ \textbf{agent} \\
+    Core idea & Performatives: \emph{inform}, \emph{request}, \emph{propose}, \emph{cfp} & Servers expose tools, resources and prompts over JSON-RPC & Agent Cards describe skills; clients send tasks; agents return artifacts \\
+    Security model & Mostly assumed trusted & Host-controlled permissions; OAuth for remote servers & Authentication per agent card; enterprise auth schemes \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        MCP standardises \textbf{how an agent uses tools}; A2A standardises \textbf{how agents delegate to each other}. Neither defines \emph{agreement} or \emph{accountability} among mutually distrusting agents. That is our blockchain layer.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP12}
+        \footnotesize Secure agent-to-agent messaging: A2A-style envelopes, signed with the agent's DID key, with hashes anchored on-chain for disputes.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Model Context Protocol (MCP)}{Tools and context for agents}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \node[acbox,fill=acNavy!10,text width=2.3cm] (h) {\textbf{Host} (agent app)\\with MCP clients};
+        \node[acbox,fill=acTeal!12,right=0.9cm of h,yshift=0.8cm,text width=1.9cm] (s1) {MCP server:\\SIEM search};
+        \node[acbox,fill=acTeal!12,right=0.9cm of h,text width=1.9cm] (s2) {MCP server:\\threat intel};
+        \node[acbox,fill=acTeal!12,right=0.9cm of h,yshift=-0.8cm,text width=1.9cm] (s3) {MCP server:\\firewall API};
+        \foreach \s in {s1,s2,s3}{\draw[acmsg,<->] (h) -- (\s);}
+        \node[aclabel,below=0.9cm of h] {JSON-RPC over stdio or HTTP};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Servers expose \textbf{tools} (functions), \textbf{resources} (readable data) and \textbf{prompts} (templates).
+        \item One integration per data source, reusable by any MCP-capable agent.
+      \end{itemize}
+      \begin{attackbox}{MCP-specific risks}
+        \footnotesize
+        \begin{itemize}
+          \item \textbf{Tool poisoning}: malicious instructions hidden in tool descriptions or results.
+          \item \textbf{Over-broad permissions}: a \enquote{firewall} server that can also delete rules.
+          \item \textbf{Untrusted servers}: third-party servers run with the agent's privileges.
+        \end{itemize}
+        Pin server versions, review tool descriptions, apply least privilege, and require approval for write tools.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Agent2Agent (A2A)}{Delegation between agents}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+\begin{lstlisting}[style=json,basicstyle=\ttfamily\tiny]
+{
+  "name": "Hospital-A Network Analyst",
+  "description": "Triage of network alerts for Hospital A",
+  "url": "https://agents.hospital-a.example/a2a",
+  "version": "1.2.0",
+  "capabilities": {"streaming": true},
+  "skills": [{
+    "id": "ip-triage",
+    "name": "IP triage",
+    "description": "Assess whether an IP address is malicious",
+    "tags": ["security", "triage"]
+  }],
+  "securitySchemes": {"oauth": {"type": "oauth2"}}
+}
+\end{lstlisting}
+      \scriptsize A simplified Agent Card, published at a well-known URL.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item A client agent discovers a remote agent through its \textbf{Agent Card}.
+        \item It sends a \textbf{task}; the remote agent works (possibly over a long time) and returns \textbf{artifacts}.
+        \item Task states: submitted, working, input-required, completed, failed, \ldots
+      \end{itemize}
+      \begin{projectbox}{binding cards to DIDs}
+        \footnotesize An Agent Card says who an agent \emph{claims} to be. In \projectname{} the card's URL appears in the agent's \textbf{DID document} (Week~4), and its capabilities are backed by \textbf{verifiable credentials}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Coordination problems, and blockchain answers}{Preparing for Week 6}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Multi-agent problem} & \textbf{What goes wrong without structure} & \textbf{Blockchain mechanism} \\
+    \midrule
+    Who is a legitimate agent? & Sybil agents, impersonation & DIDs, credentials, staking (W2, W4) \\
+    What happened, in which order? & Equivocation, disputes over history & BFT-ordered ledger (W1, W2) \\
+    Which claim is true? & Hallucinated or malicious verdicts & Quorum votes, evidence hashes, reputation (W3) \\
+    Who does which task? & Duplicated or neglected work & Task-market contract (W3, \SP{13}) \\
+    Who may take which action? & Conflicting or excessive actions & Playbook and policy contracts (W3, \SP{22}, \SP{27}) \\
+    Why should agents behave? & Free-riding, lying & Rewards and slashing (W2, \SP{09}) \\
+    How do the rules change? & Capture by one party & On-chain governance (W6, \SP{36}) \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{Section recap}{Multi-agent systems}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Multiple agents give specialisation, parallelism, cross-checking and separation of duties, at a cost.
+        \item Patterns: orchestrator--workers, choreography, blackboard, market, debate.
+        \item Frameworks change quickly; choose explicit state and permissions.
+        \item Voting helps only when agents are \textbf{independent}.
+        \item MCP connects agents to tools; A2A connects agents to agents.
+        \item Neither provides agreement or accountability among distrusting parties: that is the blockchain's job.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why is a blockchain a \enquote{blackboard nobody controls}?
+          \item When does adding voters \emph{not} improve accuracy?
+          \item Name two MCP-specific risks.
+          \item What does an A2A Agent Card not prove?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

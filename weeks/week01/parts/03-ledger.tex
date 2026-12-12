@@ -1,0 +1,279 @@
+% ===================== Section 3: Ledger data structures (10) ===============
+\weeksection{Ledger Data Structures}{Blocks, headers and chains; transactions; the UTXO and account models; world state and Merkle-Patricia tries.}
+
+\begin{frame}{Anatomy of a block}{Header + body}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[draw=acNavy,fill=acNavy,text=white,minimum width=5.6cm,minimum height=0.5cm,font=\scriptsize\bfseries] (h) at (0,0) {Block header (80 bytes in Bitcoin)};
+        \foreach \i/\t in {1/{version},2/{previous block hash (32 B)},3/{Merkle root of transactions (32 B)},4/{timestamp},5/{difficulty target (\code{bits})},6/{nonce}}{
+          \node[draw=acNavy,fill=acLight,minimum width=5.6cm,minimum height=0.38cm,font=\scriptsize,anchor=north] at (0,-0.25-0.38*\i+0.38) {\t};}
+        \node[draw=acTeal,fill=acTeal!12,minimum width=5.6cm,minimum height=1.3cm,font=\scriptsize,align=center,anchor=north] (body) at (0,-2.75) {\textbf{Block body}\\tx$_1$ (coinbase), tx$_2$, \ldots, tx$_n$\\(up to $\approx$4 MB weight in Bitcoin)};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item The \textbf{block hash} is the hash of the \emph{header only}: SHA-256 applied twice in Bitcoin.
+        \item The header commits to the body through the \textbf{Merkle root}.
+        \item \code{prev hash} links the block to its parent and forms the chain.
+        \item \code{nonce}, \code{bits} and \code{timestamp} serve proof-of-work and difficulty adjustment.
+      \end{itemize}
+      \begin{keyidea}
+        Because the header is small and commits to everything, nodes can sync and verify \textbf{headers first}, then fetch bodies on demand.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The chain}{Genesis, height and the tip}
+  \centering
+  \begin{tikzpicture}[node distance=0.65cm]
+    \node[acblock,minimum width=2.2cm,fill=acNavy!12] (g) {\textbf{Genesis}\\height 0\\prev = \code{00..00}};
+    \node[acblock,minimum width=2.2cm,right=of g] (b1) {\textbf{Block 1}\\prev = H(B$_0$)\\root$_1$};
+    \node[acblock,minimum width=2.2cm,right=of b1] (b2) {\textbf{Block 2}\\prev = H(B$_1$)\\root$_2$};
+    \node[draw=none,right=of b2,font=\large] (dots) {$\cdots$};
+    \node[acblockhl,minimum width=2.2cm,right=of dots] (bn) {\textbf{Block $n$} (tip)\\prev = H(B$_{n-1}$)\\root$_n$};
+    \draw[acflow] (b1) -- (g); \draw[acflow] (b2) -- (b1); \draw[acflow] (dots) -- (b2); \draw[acflow] (bn) -- (dots);
+    \node[aclabel,below=0.15cm of g] {hard-coded in the software};
+    \node[aclabel,below=0.15cm of bn] {newest; extended by miners/validators};
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\small
+        \item \term{Genesis block}: the hard-coded first block. Every node trusts it by definition.
+        \item \term{Height}: distance from genesis. \term{Tip}: the latest block of the chain the node currently considers canonical.
+        \item Arrows point \emph{backwards}: a block knows its parent, never its children.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{definitionbox}{chain validity}
+        A chain is valid if (i) every \code{prev hash} matches the parent's hash, (ii) every header satisfies the consensus rule (\eg PoW target), and (iii) every transaction is valid against the state produced by its predecessors.
+      \end{definitionbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Why tampering is evident}{The domino effect of a single changed byte}
+  \centering
+  \begin{tikzpicture}[node distance=0.6cm]
+    \node[acblock,minimum width=2.4cm] (b1) {\textbf{Block 41}\\root$_{41}$};
+    \node[acblockbad,minimum width=2.4cm,right=of b1] (b2) {\textbf{Block 42}\\tx$_7$: 5 $\to$ \hl{500}\\root$_{42}$ \hl{changes}};
+    \node[acblockbad,minimum width=2.4cm,right=of b2] (b3) {\textbf{Block 43}\\prev $\neq$ H(B$_{42}'$)\\\hl{link broken}};
+    \node[acblockbad,minimum width=2.4cm,right=of b3] (b4) {\textbf{Block 44}\\\ldots\\must be re-mined};
+    \draw[acflow] (b2) -- (b1); \draw[acbadmsg] (b3) -- (b2); \draw[acbadmsg] (b4) -- (b3);
+  \end{tikzpicture}
+  \vspace{0.25cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \small
+      To change one transaction in block 42 unnoticed, an attacker must:
+      \begin{enumerate}\footnotesize
+        \item recompute the Merkle root and the header hash of block 42;
+        \item redo the consensus work (PoW) for block 42 \textbf{and every later block};
+        \item make the honest network \textbf{adopt} the rewritten chain.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Hash links make tampering \textbf{evident}. Consensus makes it \textbf{expensive} or \textbf{impossible}. \enquote{Immutability} is the combination of both, never hashing alone.
+      \end{keyidea}
+      \begin{projectbox}{audit trail}
+        An agent that tries to delete evidence of its own misbehaviour faces the same domino effect (\SP{34}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Transactions and their life cycle}{From intent to confirmation}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm,every node/.style={font=\scriptsize}]
+    \node[acbox,fill=acLight] (c) {1. create\\(wallet)};
+    \node[acbox,fill=acLight,right=of c] (s) {2. sign\\with $sk$};
+    \node[acbox,fill=acLight,right=of s] (b) {3. broadcast\\(gossip)};
+    \node[acbox,fill=acLight,right=of b] (v) {4. validate\\by nodes};
+    \node[acbox,fill=acAmber!15,right=of v] (m) {5. wait in\\mempool};
+    \node[acbox,fill=acTeal!15,right=of m] (i) {6. included\\in a block};
+    \node[acbox,fill=acGreen!15,right=of i] (f) {7. confirmed\\/ final};
+    \foreach \a/\b in {c/s,s/b,b/v,v/m,m/i,i/f}{\draw[acarrow] (\a) -- (\b);}
+  \end{tikzpicture}
+  \vspace{0.25cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small A transaction typically contains}
+      \begin{itemize}\footnotesize
+        \item sender reference (input / account + \textbf{nonce})
+        \item recipient(s) and amount(s), or contract call data
+        \item fee (or gas limit and gas price)
+        \item signature(s) and public key / witness data
+      \end{itemize}
+      The \term{transaction id} (txid) is the hash of its serialised form.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Validation checks (step 4)}
+      \begin{itemize}\footnotesize
+        \item well-formed and within size limits;
+        \item signature valid for the spending key;
+        \item funds exist and are not already spent (no double spend);
+        \item nonce or sequence is correct (no replay);
+        \item fee is above the node's minimum relay fee.
+      \end{itemize}
+      \begin{projectbox}{agent transactions}
+        In \projectname{} the \enquote{amount} is usually zero. The payload is an \emph{alert}, a \emph{vote} or a \emph{response action} (\SP{02}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The UTXO model}{Bitcoin: coins are unspent transaction outputs}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acbox,fill=acAmber!15,text width=2.0cm] (u) {UTXO \#a:0\\0.50 BTC\\locked to Alice};
+        \node[acblock,minimum width=2.0cm,right=0.8cm of u] (tx) {\textbf{tx \#b}\\input: \#a:0\\+ Alice's sig.};
+        \node[acbox,fill=acGreen!15,text width=2.0cm,right=0.8cm of tx,yshift=0.7cm] (o1) {out 0: 0.30 BTC\\$\to$ Bob};
+        \node[acbox,fill=acGreen!15,text width=2.0cm,right=0.8cm of tx,yshift=-0.7cm] (o2) {out 1: 0.19 BTC\\$\to$ Alice (change)};
+        \draw[acflow] (u) -- node[aclabel,above]{spends} (tx);
+        \draw[acflow] (tx) -- (o1); \draw[acflow] (tx) -- (o2);
+        \node[aclabel,below=0.45cm of tx] {fee = 0.50 $-$ 0.30 $-$ 0.19 = 0.01 BTC};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      \begin{itemize}
+        \item State = the \textbf{set of unspent outputs} (the UTXO set).
+        \item A transaction \textbf{consumes} whole UTXOs and \textbf{creates} new ones.
+        \item Valid iff its inputs exist in the UTXO set, the scripts unlock them, and $\sum$in $\ge$ $\sum$out.
+        \item The \textbf{fee} is implicit: inputs minus outputs.
+      \end{itemize}
+      \begin{keyidea}
+        A UTXO can be spent exactly once, so double-spend detection is a set-membership test.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The account model}{Ethereum: a global map of accounts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabular}{@{}l c c l@{}}
+        \toprule
+        \textbf{address} & \textbf{nonce} & \textbf{balance} & \textbf{code / storage} \\
+        \midrule
+        \code{0xA11ce..} & 7 & 3.2 ETH & -- (EOA) \\
+        \code{0xB0b...} & 2 & 0.8 ETH & -- (EOA) \\
+        \code{0xC0de..} & 1 & 0 ETH & registry contract \\
+        \bottomrule
+      \end{tabular}
+      \par\medskip
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acbox,fill=acLight] (s0) {state $S_t$};
+        \node[acblock,minimum width=2.6cm,right=0.6cm of s0] (tx) {tx: A11ce $\to$ B0b, 1 ETH,\\nonce = 7, sig};
+        \node[acbox,fill=acTeal!15,right=0.6cm of tx] (s1) {state $S_{t+1}$};
+        \draw[acarrow] (s0) -- (tx); \draw[acarrow] (tx) -- (s1);
+      \end{tikzpicture}
+      \par\scriptsize $S_{t+1} = \mathrm{apply}(S_t, \text{tx})$: the state-transition function of the Yellow Paper \cite{wood2014yellow}.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item State = mapping \code{address -> (nonce, balance, code, storage)}.
+        \item A transaction \textbf{debits} one account and \textbf{credits} another, or calls a contract.
+        \item The per-account \term{nonce} must equal the number of earlier transactions from that account. This prevents \textbf{replay} and fixes their order.
+        \item Natural fit for \textbf{smart contracts}, which have their own persistent storage (Week~3).
+      \end{itemize}
+      \begin{projectbox}{agent registry}
+        Each agent is an account. Its \emph{reputation}, \emph{stake} and \emph{role} live in contract storage (\SP{08}, \SP{09}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{UTXO vs account model}{Trade-offs}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Aspect} & \textbf{UTXO (Bitcoin, Cardano)} & \textbf{Account (Ethereum, Fabric world state)} \\
+    \midrule
+    State & Set of unspent outputs & Map of accounts and storage \\
+    Double-spend check & UTXO exists and is unspent & Balance $\ge$ amount, nonce correct \\
+    Parallelism & High: independent UTXOs validate in parallel & Lower: transactions touching the same account conflict \\
+    Privacy & Better: a fresh address per output & Worse: address reuse is natural \\
+    Smart contracts & Limited, or extended UTXO (eUTXO) & Natural: contracts are stateful accounts \\
+    Replay protection & Implicit (each output is spent once) & Explicit nonce \\
+    Wallet complexity & Coin selection, change outputs & Simple balance arithmetic \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    Neither model is \enquote{better}: they trade parallelism and privacy against programmability. \projectname{} uses the \textbf{account model} (EVM) because agents need persistent, programmable shared state.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{World state and Merkle-Patricia tries}{Committing to millions of accounts in one hash}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[level distance=0.85cm,
+          every node/.style={acbox,font=\tiny},
+          level 1/.style={sibling distance=2.4cm},
+          level 2/.style={sibling distance=1.15cm}]
+        \node[fill=acTeal!20,draw=acTeal] {stateRoot}
+          child {node {branch \code{0x a...}}
+            child {node[fill=acAmber!15] {acct A11ce}}
+            child {node[fill=acAmber!15] {acct A2..}}}
+          child {node {branch \code{0x b...}}
+            child {node[fill=acAmber!15] {acct B0b}}}
+          child {node {branch \code{0x c...}}
+            child {node[fill=acAmber!15] {contract C0de}
+              child {node[fill=acPurple!12] {storage trie}}}};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item A \term{Merkle-Patricia trie} (MPT) combines a radix tree, where the path is the key (address), with Merkle hashing.
+        \item Each block header contains \textbf{three roots}: \code{stateRoot}, \code{transactionsRoot} and \code{receiptsRoot}.
+        \item A light client can verify \enquote{account X has balance Y at block $n$} from the header plus an MPT proof.
+        \item Updating one account changes only $O(\log n)$ nodes; unchanged sub-tries are shared between blocks.
+      \end{itemize}
+      \begin{notebox}{Coming next}
+        Ethereum is moving toward \emph{Verkle} trees, which give much smaller proofs. The principle stays the same: one root commits to the whole state.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Ledger data structures}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item A block = a small \textbf{header} (prev hash, Merkle root, consensus fields) + a \textbf{body} of transactions.
+        \item Hash links make tampering \textbf{evident}; consensus makes it \textbf{expensive}.
+        \item Transactions are \textbf{signed state transitions} with replay protection.
+        \item UTXO: state = unspent coins. Account: state = map of accounts (with contract storage).
+        \item \textbf{State roots} (MPT) let one hash commit to the whole world state and enable light-client proofs.
+      \end{itemize}
+      \begin{projectbox}{SP01 / SP05}
+        Your chain must commit to \emph{alerts and evidence} exactly as Bitcoin commits to payments.
+      \end{projectbox}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Which fields of the header does PoW protect, and why is the body also protected?
+          \item In the UTXO example, what happens if Alice forgets the change output?
+          \item How does the account nonce stop a replayed transaction?
+          \item Why does a header carry a \emph{state} root and not only a transactions root?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

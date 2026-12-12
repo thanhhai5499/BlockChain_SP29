@@ -1,0 +1,240 @@
+% ===================== Section 3: Consensus over judgments (10) =============
+\weeksection{Consensus over Agent Judgments}{Deciding what is true when outputs are non-deterministic: voting designs, commit-reveal, semantic agreement, evidence, verifiable inference, optimistic disputes and delayed ground truth.}
+
+\begin{frame}{The problem}{Agreeing on truth, not just on order}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      For an alert about IP $x$, we need a collective decision \enquote{malicious or benign?}. But:
+      \begin{itemize}\footnotesize
+        \item analysts are LLM agents: \textbf{non-deterministic}, sometimes \textbf{hallucinating}, possibly \textbf{injected} or \textbf{compromised} (Week~5);
+        \item there is \textbf{no ground truth} at decision time; it may arrive days later, or never;
+        \item validators \textbf{cannot re-execute} the reasoning to check it (Week~5, SMR);
+        \item the attacker may \textbf{shape the evidence} every analyst reads.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{definitionbox}{judgment consensus}
+        A protocol by which a set of possibly faulty agents produces an \textbf{agreed, recorded decision} about an external proposition, such that the decision is correct with high probability while fewer than a threshold of (weighted) agents are faulty, and every agent's contribution is attributable.
+      \end{definitionbox}
+      \begin{keyidea}
+        This is the \textbf{oracle problem} (Week~3), with oracles that reason in natural language.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The design space}{Mechanisms you can combine}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Mechanism} & \textbf{Protects against} & \textbf{Cost / weakness} \\
+    \midrule
+    Plain majority vote & Isolated errors & Copying, herding, Sybils, correlated errors \\
+    \textbf{Commit-reveal} vote & Copying, front-running, herding & Two phases (latency) \\
+    Reputation / stake weighting & Persistently bad agents & Bootstrapping, farming, centralisation \\
+    Diverse committees & Correlated failures, targeted attacks & Needs a diverse population \\
+    Semantic agreement & False disagreement from wording & Embedding quality; adversarial paraphrase \\
+    Evidence-carrying verdicts & Unsupported claims & Evidence can also be forged; privacy \\
+    Verifiable inference (TEE, zkML, opML) & Lying about what the model computed & Cost, model size, trust in hardware \\
+    Optimistic + disputes & Latency of full review & Needs watchers and a dispute window \\
+    Delayed ground truth & Long-run calibration & Truth may never arrive \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.1cm}
+  \begin{keyidea}
+    No single mechanism is enough. \projectname{} composes several, with more mechanisms for higher severity.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Commit-reveal weighted voting}{The protocol implemented in the lab}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}[x=1cm,y=0.55cm]
+        \foreach \r/\n in {0/sentinel,1/analyst A,2/analyst B,3/analyst C,4/contract}{
+          \node[anchor=east,font=\tiny] at (-0.1,-\r) {\n};
+          \draw[acGray!50] (0,-\r) -- (6.4,-\r);}
+        \draw[acflow] (0.2,0) -- (0.5,-4); \node[font=\tiny,above] at (0.35,0.1) {open};
+        \foreach \r in {1,2,3}{\draw[acarrow,draw=acPurple] (1.0+0.3*\r,-\r) -- (1.4+0.3*\r,-4);}
+        \node[font=\tiny,above,text=acPurple] at (1.8,0.1) {commit $h_i$};
+        \draw[densely dashed,acGray] (2.7,0.3) -- (2.7,-4.3) node[below,font=\tiny] {commitEnd};
+        \foreach \r in {1,2,3}{\draw[acarrow,draw=acTeal] (3.0+0.3*\r,-\r) -- (3.4+0.3*\r,-4);}
+        \node[font=\tiny,above,text=acTeal] at (3.8,0.1) {reveal $(v_i,s_i)$};
+        \draw[densely dashed,acGray] (4.7,0.3) -- (4.7,-4.3) node[below,font=\tiny] {revealEnd};
+        \node[acpill=acGreen] at (5.6,-4) {finalize};
+      \end{tikzpicture}
+      \par\footnotesize
+      $h_i = \mathrm{keccak}(v_i \,\Vert\, s_i \,\Vert\, \text{addr}_i)$. Confirmed iff $\sum_{v_i=\text{mal}} w_i \ \ge\ \tfrac{2}{3}\sum_{\text{revealed}} w_i$.
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item The \textbf{address in the hash} stops an agent from copying someone else's commitment (lab test \code{test_copied_commitment_cannot_be_revealed}).
+        \item Weights $w_i$ = reputation at reveal time.
+        \item Committed but unrevealed votes are penalised, so agents cannot wait and see.
+        \item Without a 2/3 weighted majority the alert is \emph{Inconclusive}: escalate to a larger committee or to humans.
+      \end{itemize}
+      \begin{attackbox}{residual risks}
+        \footnotesize Collusion through side channels; a Byzantine weighted majority; analysts all fooled by the same forged evidence.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Semantic consensus}{When agents answer in words, not labels}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Free-text verdicts (\enquote{credential stuffing from a botnet}, \enquote{brute-force login attack}) rarely match byte for byte. Options:
+      \begin{enumerate}\footnotesize
+        \item \textbf{Constrain} the output: labels, ATT\&CK IDs and severities from fixed vocabularies, with exact voting on structured fields (preferred).
+        \item \textbf{Embed and cluster}: map rationales to vectors; the largest cluster that holds a weighted 2/3 majority wins.
+        \item \textbf{LLM judge}: a separate judge maps answers to canonical labels (but the judge is a new point of failure).
+      \end{enumerate}
+      The protocol commits to the \emph{hash of the full answer}, and agrees on the \emph{canonical label}.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{attackbox}{adversarial paraphrase}
+        \footnotesize A Byzantine agent can craft text that embeds close to the honest cluster but carries a different label or action. Always decide on \textbf{structured fields}; use semantics only to detect agreement or disagreement in rationales.
+      \end{attackbox}
+      \begin{projectbox}{SP04}
+        \footnotesize Implement and evaluate semantic consensus: agreement rates, robustness to paraphrase attacks, and cost, compared with exact-label voting.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Evidence-carrying verdicts}{Don't just vote, show why}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      A verdict carries \textbf{references to evidence} that others can check:
+      \begin{itemize}\footnotesize
+        \item hashes of the log lines or flows used (anchored by the sentinel, \SP{05});
+        \item deterministic facts: \enquote{120 distinct ports in 60\,s} can be \textbf{recomputed} by any agent with access to the evidence;
+        \item threat-feed matches with the feed version and its hash;
+        \item ZK proofs when the evidence is private: \enquote{my logs contain a match to IoC commitment $c$} (\SP{28}).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        \textbf{Split each judgment into a deterministic part and a judgment part.} The deterministic part (counts, matches, hashes) is checked like a smart contract; only the judgment part needs voting.
+      \end{keyidea}
+      \begin{examplebox}{lab}
+        \footnotesize In the Week~6 lab, \code{RuleAnalyst} decides only from recomputable facts (distinct ports, SYN ratio). That is why it agrees with the reasoning analyst on both alerts.
+      \end{examplebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Verifiable inference}{Proving what the model actually computed}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X X@{}}
+    \toprule
+    \textbf{Approach} & \textbf{What it proves} & \textbf{Trust assumption} & \textbf{Practicality for LLMs} \\
+    \midrule
+    Signature only & Who claims the output & Agent honesty & Trivial \\
+    TEE attestation & Approved code and model produced the output & CPU vendor; no side channels & Practical (confidential VMs and GPUs) \\
+    Redundant execution & Several independent runs agree & Independence of runners & Practical; cost $\times k$ \\
+    opML (optimistic) \cite{conway2024opml} & A disputed run can be re-executed deterministically and checked step by step & At least one honest challenger; deterministic inference & Feasible with pinned open weights \\
+    zkML \cite{kang2022zkml} & Cryptographic proof of the computation & Proof-system soundness & Small models today; large LLMs far too costly \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{what none of them prove}
+        \footnotesize That the \textbf{input was genuine} or that the model's \textbf{conclusion is true}. A verified computation over forged evidence is still wrong.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP15}
+        \footnotesize Implement two approaches (\eg TEE-style attestation + opML-style deterministic re-execution with a pinned open model), and compare cost, latency and guarantees.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Optimistic decisions with disputes}{Fast by default, careful on challenge}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acbox,fill=acLight,text width=3.6cm] (p) {single agent's verdict accepted \textbf{provisionally} (low impact action, \eg rate-limit)};
+        \node[acbox,fill=acAmber!15,below=of p,text width=3.6cm] (w) {challenge window ($k$ blocks): any agent may dispute, with a stake};
+        \node[acbox,fill=acGreen!12,below left=0.4cm and -1.2cm of w,text width=1.9cm] (ok) {no dispute $\Rightarrow$ final};
+        \node[acbox,fill=acRed!10,below right=0.4cm and -1.2cm of w,text width=2.1cm] (d) {dispute $\Rightarrow$ full committee vote; loser slashed};
+        \draw[acarrow] (p) -- (w); \draw[acarrow] (w) -- (ok); \draw[acarrow] (w) -- (d);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item The optimistic-rollup idea (Week~4) applied to judgments.
+        \item Suits \textbf{reversible, low-impact} actions where speed matters most.
+        \item The dispute bond must be large enough to deter spam and small enough to let honest watchers challenge.
+      \end{itemize}
+      \begin{keyidea}
+        Combine with Section~4's graduated autonomy: \emph{optimistic} for low severity, \emph{commit-reveal committee} for medium, \emph{committee + timelock + governance} for the highest.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Delayed ground truth and calibration}{Learning who is right, over time}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Truth often arrives later: forensic analysis, a vendor advisory, an incident report, or a threat feed adding the IP. When it does:
+      \begin{itemize}\footnotesize
+        \item record the \textbf{resolution} on-chain (by auditors or governance), linked to the alert;
+        \item re-score every vote, including those of the honest minority who were right;
+        \item update reputation with a \textbf{proper scoring rule} on stated confidence, \eg the Brier score $(p - y)^2$, where $p$ is the confidence and $y\in\{0,1\}$ the truth.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=5.4cm,height=3.6cm,xlabel={\scriptsize stated confidence $p$},ylabel={\scriptsize Brier loss},
+            xmin=0,xmax=1,ymin=0,ymax=1,tick label style={font=\tiny},legend style={font=\tiny,at={(0.5,0.98)},anchor=north}]
+          \addplot[acTeal,thick,domain=0:1] {(x-1)^2};
+          \addplot[acRed,thick,domain=0:1] {x^2};
+          \legend{truth = malicious, truth = benign}
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize A proper scoring rule: reporting your true belief minimises expected loss.
+      \begin{projectbox}{SP08, SP34}
+        \footnotesize Ground-truth resolution events feed the reputation contract; the audit trail links each resolution to its evidence.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Consensus over agent judgments}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Judgment consensus = the oracle problem with reasoning oracles.
+        \item Compose mechanisms: commit-reveal, weighting, diversity, evidence, verification, disputes, delayed truth.
+        \item Bind commitments to the voter's address; penalise non-reveal.
+        \item Decide on \textbf{structured} fields; use semantics to measure agreement.
+        \item Separate deterministic facts (recompute) from judgment (vote).
+        \item Verifiable inference proves computation, not input truth.
+        \item Calibrate reputation with proper scoring rules when truth arrives.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why include the voter's address in the commitment hash?
+          \item Give an example of a deterministic sub-claim of a verdict.
+          \item When is the optimistic pattern appropriate?
+          \item Why is the Brier score better than \enquote{+1 if right}?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

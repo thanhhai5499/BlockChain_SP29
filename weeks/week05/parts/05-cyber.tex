@@ -1,0 +1,260 @@
+% ===================== Section 5: Agentic AI for cyber security (10) ========
+\weeksection{Agentic AI for Cyber Security}{SOC workflows, ML and LLMs for intrusion detection, log triage, MITRE ATT\&CK, STIX threat intelligence, automated response, offensive AI and evaluation.}
+
+\begin{frame}{The security operations centre}{Where agents fit}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.3cm]
+        \node[acbox,fill=acLight,text width=4.4cm] (d) {\textbf{Detect}: SIEM rules, IDS, EDR, anomaly models};
+        \node[acbox,fill=acAmber!15,below=of d,text width=4.4cm] (t) {\textbf{Triage (L1)}: true or false positive? severity?};
+        \node[acbox,fill=acAmber!25,below=of t,text width=4.4cm] (i) {\textbf{Investigate (L2)}: scope, root cause, timeline};
+        \node[acbox,fill=acRed!12,below=of i,text width=4.4cm] (r) {\textbf{Respond}: contain, eradicate, recover};
+        \node[acbox,fill=acTeal!12,below=of r,text width=4.4cm] (h) {\textbf{Hunt / learn (L3)}: new detections, lessons};
+        \foreach \a/\b in {d/t,t/i,i/r,r/h}{\draw[acarrow] (\a) -- (\b);}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Alert fatigue}: most alerts are false positives, and analysts burn out.
+        \item \textbf{Key metrics}: mean time to detect (MTTD) and mean time to respond (MTTR).
+        \item Agents can take over most of L1 triage and much of L2 data gathering, and draft L3 detections.
+      \end{itemize}
+      \begin{keyidea}
+        The biggest near-term win is \textbf{speed and coverage of triage}, not fully autonomous response. Autonomy in response must be earned with verification, which is what Week~6 builds.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Machine learning for intrusion detection}{Lessons before adding LLMs}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Signature IDS} (Snort, Suricata): precise for known attacks, blind to new ones.
+        \item \textbf{Anomaly / ML IDS}: learn normal behaviour; detect deviations, \eg the autoencoder ensemble Kitsune \cite{mirsky2018kitsune}.
+        \item Benchmark datasets: CIC-IDS2017 \cite{sharafaldin2018toward}, UNSW-NB15 \cite{moustafa2015unsw}.
+      \end{itemize}
+      \begin{attackbox}{classic pitfalls \cite{sommer2010outside,arp2022dos}}
+        \footnotesize High cost of false positives, semantic gap (an anomaly is not necessarily an attack), concept drift, unrealistic datasets, data snooping and leakage between train and test, and adversaries who adapt.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        Use classical ML for \textbf{high-volume scoring} (flows per second), and LLMs for \textbf{low-volume judgment}: explaining, correlating and deciding on the few high-scoring events.
+      \end{keyidea}
+      \begin{projectbox}{SP16}
+        \footnotesize The network IDS agent: a flow classifier trained on CIC-IDS2017/UNSW-NB15, plus an LLM layer that explains and triages its top alerts. It is evaluated with time-based splits to avoid leakage.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{LLMs for log triage}{What works, what doesn't}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Good fits}
+      \begin{itemize}\footnotesize
+        \item Parsing heterogeneous, semi-structured logs.
+        \item Summarising an incident timeline for a human or peer agent.
+        \item Correlating weak signals across sources.
+        \item Mapping observed behaviour to ATT\&CK techniques.
+        \item Drafting queries (SIEM, KQL, SQL) and detection rules for review.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Poor fits, or needing guards}
+      \begin{itemize}\footnotesize
+        \item Counting and aggregating raw data: let tools do it.
+        \item Exact matching of indicators: use deterministic lookups.
+        \item Unbounded raw logs in context: cost, and an injection surface.
+        \item Final authority on irreversible actions.
+      \end{itemize}
+      \begin{projectbox}{SP17}
+        \footnotesize The log-analysis agent combines deterministic parsers with LLM reasoning, and labels each finding with ATT\&CK technique IDs and evidence line hashes.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{MITRE ATT\&CK}{A common language for adversary behaviour \cite{strom2018attack}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Tactics}: the adversary's \emph{why} (Initial Access, Credential Access, Execution, Persistence, Lateral Movement, Exfiltration, \ldots).
+        \item \textbf{Techniques / sub-techniques}: the \emph{how}, with IDs such as \code{T1110} (Brute Force).
+        \item \textbf{Procedures}: concrete examples from real threat groups.
+      \end{itemize}
+      \textbf{The lab scenario, mapped:}
+      \par\smallskip
+      \scriptsize
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Evidence} & \textbf{Tactic} & \textbf{Technique} \\
+        \midrule
+        11 failed SSH logins & Credential Access & T1110 Brute Force \\
+        then \enquote{Accepted password} & Initial Access & T1078 Valid Accounts \\
+        \code{curl} of \code{x.sh} & Command and Control & T1105 Ingress Tool Transfer \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        ATT\&CK IDs make agent outputs \textbf{comparable and checkable}: two agents' verdicts can be compared by technique ID, and an ID can be validated against the official catalogue, which catches hallucinated IDs.
+      \end{keyidea}
+      \begin{projectbox}{shared schema}
+        \footnotesize The \code{Alert} and \code{Verdict} schemas of \projectname{} include an \code{attack_techniques} field with validated ATT\&CK IDs.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Threat intelligence with STIX 2.1}{Structured, shareable indicators \cite{oasis2021stix}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+\begin{lstlisting}[style=json,basicstyle=\ttfamily\tiny]
+{
+  "type": "indicator",
+  "spec_version": "2.1",
+  "id": "indicator--8e2e2d2b-17d4-4cbf-938f-98ee46b3cd3f",
+  "created": "2026-10-30T02:20:00.000Z",
+  "modified": "2026-10-30T02:20:00.000Z",
+  "name": "SSH brute-force source",
+  "indicator_types": ["malicious-activity"],
+  "pattern": "[ipv4-addr:value = '203.0.113.9']",
+  "pattern_type": "stix",
+  "valid_from": "2026-10-30T02:20:00Z",
+  "kill_chain_phases": [{"kill_chain_name": "mitre-attack",
+                         "phase_name": "credential-access"}]
+}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{STIX Domain Objects}: indicator, malware, attack-pattern, threat-actor, campaign, \ldots
+        \item \textbf{Relationships and sightings} link them (\enquote{indicator \emph{indicates} malware}).
+        \item \textbf{TAXII} is the HTTPS transport for sharing STIX.
+      \end{itemize}
+      \begin{projectbox}{SP21}
+        \footnotesize The on-chain IoC registry stores the hash of each STIX object, its signer (agent DID), its consensus status and its reputation-weighted confidence. The STIX JSON itself is stored off-chain.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Automated response (SOAR)}{From detection to containment}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Security orchestration, automation and response (SOAR)} runs \emph{playbooks}: sequences of enrichment and response actions triggered by alerts.
+      \par\smallskip
+      NIST SP 800-61r3 \cite{nist2025ir} frames incident response around the CSF 2.0 functions: \emph{Govern, Identify, Protect, Detect, Respond, Recover}.
+      \par\smallskip
+      \footnotesize
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        \textbf{Action} & \textbf{Reversibility / risk} \\
+        \midrule
+        Raise severity, notify & Fully reversible \\
+        Block IP at the edge & Reversible, low risk \\
+        Disable a user account & Reversible, business impact \\
+        Isolate a host & Reversible, high impact \\
+        Wipe or re-image a host & Irreversible \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        Match the \textbf{level of verification} to the \textbf{impact of the action}: one agent may raise an alert; a quorum must approve isolating a host; wiping needs governance-level approval.
+      \end{keyidea}
+      \begin{projectbox}{SP22 / SP23}
+        \footnotesize Playbooks as contracts with per-action quorum thresholds (\SP{22}); an enforcement agent that executes approved actions on SDN or firewalls and reports back (\SP{23}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Offensive AI and red teaming}{The other side is using agents too}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item LLM agents can assist with penetration testing: PentestGPT structures the testing process and reports large gains over plain LLM use \cite{deng2024pentestgpt}.
+        \item Attackers can automate reconnaissance, phishing and exploitation, which compresses the time defenders have to respond.
+        \item Red-team agents are valuable for \textbf{testing defences}, including the agent chain itself.
+      \end{itemize}
+      \begin{attackbox}{rules of engagement}
+        \footnotesize Offensive tools and agents in this course run \textbf{only inside the isolated testbed} (\SP{37}), against systems you own, with explicit authorisation. No live malware and no scanning of third-party networks.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        When attacks run at machine speed, defence must too. That is the case for \textbf{autonomous} defenders, and also why their decisions must be \textbf{verifiable}: a fast wrong decision is still wrong.
+      \end{keyidea}
+      \begin{projectbox}{SP33}
+        \footnotesize The red-team agent attacks the \emph{agent chain}: injection via logs, Sybil agents, vote manipulation, eclipse of sentinels, all in the sandbox. The findings feed \SP{31} and \SP{32}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Evaluating security agents}{Measure what matters}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Dimension} & \textbf{Metrics} & \textbf{Pitfalls} \\
+    \midrule
+    Detection quality & Precision, recall, F1, PR-AUC at realistic base rates & Accuracy on balanced data is misleading \\
+    Speed & MTTD, MTTR, time per triage & Measure end to end, including consensus \\
+    Cost & Tokens and money per alert; analyst time saved & Hidden retries and long contexts \\
+    Robustness & Attack success rate under injection, poisoning and evasion & Testing only with benign data \\
+    Calibration & Confidence vs observed accuracy (reliability curve) & Self-reported confidence is not calibrated \\
+    Explainability & Evidence cited; technique IDs valid & Plausible but unsupported explanations \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Hold out data \textbf{by time and by environment}, never randomly by row, otherwise you measure memorisation \cite{arp2022dos}.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP38}
+        \footnotesize The benchmark harness and dashboard implement these metrics for every agent and for the consortium as a whole.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Agentic AI for cyber security}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item SOC workflow: detect, triage, investigate, respond, hunt. Agents help most with triage and investigation.
+        \item Classical ML scores volume; LLMs judge, explain and correlate. Beware the known ML-for-security pitfalls.
+        \item ATT\&CK gives checkable labels; STIX gives shareable intelligence.
+        \item Response actions differ in reversibility, so verification should scale with impact.
+        \item Offensive agents exist: test in sandboxes only.
+        \item Evaluate on precision/recall, speed, cost, robustness and calibration.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Map \enquote{scheduled task created after login} to an ATT\&CK tactic.
+          \item Why should IoC matching not be done by the LLM?
+          \item Which response actions should one agent be allowed to take alone?
+          \item Why are random train/test splits misleading for IDS?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

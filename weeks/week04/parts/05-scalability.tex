@@ -1,0 +1,239 @@
+% ===================== Section 5: Scalability (10) ==========================
+\weeksection{Scalability}{Throughput, latency and state growth; channels, optimistic and ZK rollups, data availability and sharding.}
+
+\begin{frame}{The scalability problem}{Every validator does all the work}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Classic blockchains have \textbf{every} validator receive, store and execute \textbf{every} transaction. The limits are:
+      \begin{itemize}\footnotesize
+        \item \textbf{Bandwidth and latency}: block propagation and consensus rounds (Weeks 1--2).
+        \item \textbf{Computation}: sequential execution of transactions.
+        \item \textbf{State growth}: every node stores the whole world state, forever.
+        \item \textbf{Consensus messages}: $O(n^2)$ for PBFT-style protocols.
+      \end{itemize}
+      \begin{keyidea}
+        Scaling means \textbf{not every node doing everything}, while keeping \textbf{verifiability}: move work off-chain, split it across groups, or replace re-execution with proofs.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{back-of-envelope for \projectname}
+        \footnotesize 40 agents $\times$ 1 alert/s $\times$ 3 votes per alert $\approx$ 160 tx/s at peak, plus heartbeats and reputation updates. A QBFT chain with 7--10 validators can handle this order of magnitude, \emph{if} payloads are small (hashes) and blocks are frequent. During a large attack, alert volume can grow 10--100$\times$.
+      \end{examplebox}
+      \begin{projectbox}{SP38 / SP39}
+        \footnotesize Measure throughput and latency under attack load (\SP{38}); design batching, committees or an L2 for agent traffic (\SP{39}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The design space}{Where can work move?}
+  \centering
+  \begin{tikzpicture}[node distance=0.35cm and 0.4cm,
+      cat/.style={acbox,fill=acNavy,text=white,font=\scriptsize\bfseries,minimum width=3.4cm},
+      it/.style={acbox,fill=acLight,font=\scriptsize,text width=3.2cm,align=left}]
+    \node[cat] (l1) {Layer 1 (on-chain)};
+    \node[it,below=0.15cm of l1] (l1a) {bigger or faster blocks; parallel execution; better consensus (HotStuff, DAG)};
+    \node[cat,right=of l1] (l2) {Layer 2 (off-chain)};
+    \node[it,below=0.15cm of l2] (l2a) {state/payment channels; optimistic rollups; ZK rollups; validiums};
+    \node[cat,right=of l2] (sh) {Horizontal};
+    \node[it,below=0.15cm of sh] (sha) {sharding; app-specific chains with bridges (Cosmos IBC); committees};
+  \end{tikzpicture}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{Trade-off to watch}: every technique adds new \textbf{trust assumptions} (operators, committees, bridges, provers) or new \textbf{latency} (challenge periods, cross-shard messages).
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{bridges}
+        \footnotesize Cross-chain bridges hold large amounts of value under complex trust assumptions. They have been among the most exploited components in the ecosystem.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{State and payment channels}{Many updates off-chain, two transactions on-chain \cite{poon2016lightning}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acblockhl,minimum width=1.6cm] (open) {open\\\tiny lock deposit};
+        \node[acbox,right=0.6cm of open,fill=acLight,text width=2.4cm] (off) {off-chain: signed state $s_1, s_2, \ldots, s_k$ (latest wins)};
+        \node[acblockhl,right=0.6cm of off,minimum width=1.6cm] (close) {close\\\tiny settle $s_k$};
+        \draw[acflow] (open) -- (off); \draw[acflow] (off) -- (close);
+        \node[acbox,below=0.6cm of off,fill=acRed!10,draw=acRed,text width=2.8cm,font=\tiny] (dis) {dispute: whoever submits an older state is punished within the timeout};
+        \draw[acarrow,acRed] (off) -- (dis);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Two (or a few) parties lock funds or state in a contract.
+        \item They exchange \textbf{signed, numbered states} off-chain, instantly and for free.
+        \item Either party can close with the latest state; an older state can be challenged.
+        \item Lightning network: payment channels linked by hash time-locked contracts (HTLCs).
+      \end{itemize}
+      \begin{projectbox}{agent channels}
+        \footnotesize Two agents in a long investigation can exchange hundreds of signed messages in a channel and settle only the final, jointly signed verdict on-chain (\SP{12}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Rollups}{Execute off-chain, prove or post on-chain}
+  \centering
+  \begin{tikzpicture}[node distance=0.45cm]
+    \node[acagent] (u) {users};
+    \node[acbox,right=0.7cm of u,fill=acAmber!15,text width=2.4cm] (seq) {sequencer: orders and executes transactions off-chain};
+    \node[acbox,right=0.7cm of seq,fill=acLight,text width=2.6cm] (batch) {batch: compressed tx data + new state root (+ proof)};
+    \node[acblockhl,right=0.7cm of batch,minimum width=2.2cm] (l1) {L1 rollup contract};
+    \draw[acarrow] (u) -- (seq); \draw[acarrow] (seq) -- (batch); \draw[acflow] (batch) -- (l1);
+  \end{tikzpicture}
+  \vspace{0.25cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item The L1 stores \textbf{transaction data} (for availability) and \textbf{state roots}, but does not re-execute every transaction.
+        \item Users can always exit to L1 using the posted data, even if the sequencer disappears.
+        \item Two ways to convince L1 that a state root is correct: \textbf{fraud proofs} (optimistic) or \textbf{validity proofs} (ZK).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Rollups inherit \textbf{security} from L1 and add \textbf{throughput}. L1 becomes a court and a bulletin board, no longer the computer.
+      \end{keyidea}
+      \begin{attackbox}{centralised sequencers}
+        \footnotesize Most rollups today have one sequencer that can censor or reorder transactions (MEV, Week~2). Decentralising sequencers is ongoing work.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Optimistic versus ZK rollups}{Two ways to trust off-chain execution}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    & \textbf{Optimistic rollup} \cite{kalodner2018arbitrum} & \textbf{ZK rollup} \\
+    \midrule
+    Correctness via & \textbf{Fraud proofs}: anyone can challenge a wrong state root during a window & \textbf{Validity proofs}: a SNARK/STARK proves every batch correct \\
+    Withdrawal to L1 & After the challenge period (about 7 days on Ethereum) & As soon as the proof is verified (minutes to hours) \\
+    Assumption & At least \textbf{one honest watcher} challenges in time & Soundness of the proof system (+ setup) \\
+    Cost & Cheap to run; expensive disputes & Expensive provers; cheap verification \\
+    EVM compatibility & Easy & Hard (zkEVMs), now maturing \\
+    Examples & Arbitrum, Optimism & zkSync, StarkNet, Scroll, Polygon zkEVM \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Optimistic = \enquote{innocent until proven guilty}. ZK = \enquote{prove innocence up front}.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{an analogy for agents}
+        \footnotesize opML \cite{conway2024opml} applies the \emph{optimistic} idea to ML inference: accept an agent's result unless someone disputes it, then re-run it deterministically (\SP{15}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Data availability}{You cannot challenge what you cannot see \cite{albassam2018fraud}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item If a block producer publishes a header but \textbf{withholds the data}, nobody can compute the state, build a fraud proof, or exit.
+        \item \textbf{Data-availability sampling}: erasure-code the block and let light clients download random chunks. If enough chunks are available, the whole block can be reconstructed with high probability.
+        \item Ethereum's EIP-4844 (2024) added cheap, temporary \textbf{blobs} for rollup data; full danksharding extends this with sampling.
+        \item Dedicated DA layers (\eg Celestia) offer availability as a service.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        Scalability has three separate resources: \textbf{execution} (who computes), \textbf{settlement} (who decides disputes) and \textbf{data availability} (who guarantees the data can be retrieved).
+      \end{keyidea}
+      \begin{projectbox}{evidence availability}
+        \footnotesize The same issue arises for evidence: an on-chain hash is useless if the off-chain packet capture disappears. \SP{05} needs \emph{replicated pinning} by several organisations, plus availability audits.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Sharding}{Split the validators, split the work \cite{luu2016sharding}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.3cm]
+        \node[acblockhl,minimum width=4.2cm] (bc) {beacon / coordination chain};
+        \foreach \i/\x in {1/-1.6,2/0,3/1.6}{
+          \node[acblock,minimum width=1.2cm,minimum height=0.6cm] (s\i) at (\x,-1.5) {shard \i};
+          \draw[acflow] (s\i) -- (bc);
+          \foreach \j/\dx in {a/-0.35,b/0,c/0.35}{\node[acagent,minimum size=0.32cm] at (\x+\dx,-2.35) {};}}
+        \node[aclabel] at (0,-2.85) {random committees of validators per shard};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Partition state and transactions into \textbf{shards}, each validated by a \textbf{committee}.
+        \item Committees are assigned \textbf{randomly} and rotated, so an attacker cannot concentrate in one shard (Elastico \cite{luu2016sharding}, OmniLedger).
+        \item \textbf{Cross-shard transactions} need atomic commit protocols, which add latency and complexity.
+      \end{itemize}
+      \begin{attackbox}{single-shard takeover}
+        \footnotesize With $n$ total validators and a fraction $f$ malicious, a committee of size $c$ is captured with a probability that falls exponentially in $c$. Committees that are too small make this real.
+      \end{attackbox}
+      \begin{projectbox}{SP39}
+        \footnotesize Shard \emph{by organisation cluster} or \emph{by alert type}, with random analyst committees per alert.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Scaling options for an agent consortium}{Putting it together}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Technique} & \textbf{Applied to \projectname} & \textbf{Cost / risk} \\
+    \midrule
+    Batching + Merkle roots & Anchor 1\,000 alerts with one root per block (\SP{05}) & Per-alert proofs needed off-chain \\
+    Off-chain signatures + aggregation & Agents sign votes off-chain; a relayer submits one aggregated certificate & Relayer can censor (use several) \\
+    Channels & Long bilateral investigations & Both parties must stay online \\
+    App-specific L2 rollup & High-volume telemetry on L2, verdicts settled on the QBFT L1 & Sequencer trust, extra infrastructure \\
+    Committees / shards & Random analyst committees per alert (\SP{20}, \SP{39}) & Committee-capture probability \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    \textbf{Not everything must be on-chain}: only what other agents must \emph{agree on} or \emph{audit later}. Everything else is evidence (off-chain, hashed) or telemetry (local).
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Scalability}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Bottlenecks: bandwidth, execution, state growth and consensus messages.
+        \item Channels: many off-chain updates between few parties, with disputes on-chain.
+        \item Rollups: off-chain execution; fraud proofs (optimistic) or validity proofs (ZK).
+        \item Data availability is a separate, essential guarantee.
+        \item Sharding splits validators into random committees; cross-shard atomicity is hard.
+        \item For agents: batch, aggregate, and put only consensus-relevant data on-chain.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why does an optimistic rollup need a long withdrawal delay?
+          \item What attack does data-availability sampling prevent?
+          \item Why must shard committees be chosen at random?
+          \item Estimate on-chain transactions per alert in your design.
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

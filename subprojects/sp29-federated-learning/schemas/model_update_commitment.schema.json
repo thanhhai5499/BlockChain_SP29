@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentchain.example/sp29/model_update_commitment.schema.json",
+  "title": "ModelUpdateCommitment",
+  "description": "SP29 (frozen at M1). One worker's update in one round. commitment = keccak256(abi.encodePacked(uint64 round, bytes32 delta_hash, address worker_address)); the delta itself travels off-chain.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "round", "worker_did", "worker_address", "delta_hash", "commitment", "num_samples"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "round": {"$ref": "_defs.schema.json#/$defs/round"},
+    "worker_did": {"$ref": "_defs.schema.json#/$defs/did"},
+    "worker_address": {"$ref": "_defs.schema.json#/$defs/address"},
+    "delta_hash": {"$ref": "_defs.schema.json#/$defs/hash32"},
+    "commitment": {"$ref": "_defs.schema.json#/$defs/hash32"},
+    "num_samples": {"type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Self-reported; only the mean (FedAvg) weights by it"},
+    "local_loss": {"type": "number", "minimum": 0},
+    "tx_ref": {"$ref": "_defs.schema.json#/$defs/hash32"}
+  }
+}

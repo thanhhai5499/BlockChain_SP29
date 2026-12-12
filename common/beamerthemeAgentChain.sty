@@ -1,0 +1,211 @@
+% ---------------------------------------------------------------------------
+% beamerthemeAgentChain.sty -- PPT-like 16:9 theme for the course decks
+%   navy title bar + teal rule, footer with deck | section | n/N and a
+%   progress bar, full-bleed title page and section dividers.
+% ---------------------------------------------------------------------------
+\mode<presentation>
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.55cm, text margin right=0.55cm}
+
+% ----- colours --------------------------------------------------------------
+\setbeamercolor{normal text}{fg=acText,bg=white}
+\setbeamercolor{structure}{fg=acNavy}
+\setbeamercolor{alerted text}{fg=acRed}
+\setbeamercolor{frametitle}{fg=white,bg=acNavy}
+\setbeamercolor{framesubtitle}{fg=acTeal!55!white}
+\setbeamercolor{item}{fg=acTeal}
+\setbeamercolor{subitem}{fg=acBlue}
+\setbeamercolor{footline left}{fg=white,bg=acNavy}
+\setbeamercolor{footline mid}{fg=acNavy,bg=acLight}
+\setbeamercolor{footline right}{fg=white,bg=acTeal}
+\setbeamercolor{section in toc}{fg=acNavy}
+\setbeamercolor{caption name}{fg=acNavy}
+
+% ----- fonts ----------------------------------------------------------------
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\footnotesize,series=\mdseries}
+\setbeamerfont{footline}{size=\tiny}
+\setbeamerfont{itemize/enumerate subbody}{size=\small}
+\setbeamerfont{caption}{size=\scriptsize}
+
+% ----- lists ----------------------------------------------------------------
+\setbeamertemplate{itemize item}{\raisebox{0.18ex}{\textcolor{acTeal}{\rule{0.75ex}{0.75ex}}}}
+\setbeamertemplate{itemize subitem}{\textcolor{acBlue}{\guillemotright}}
+\setbeamertemplate{itemize subsubitem}{\textcolor{acGray}{--}}
+\setbeamertemplate{enumerate item}{\textcolor{acTeal}{\textbf{\insertenumlabel.}}}
+\setbeamertemplate{enumerate subitem}{\textcolor{acBlue}{\insertenumlabel.\insertsubenumlabel}}
+\setlength{\leftmargini}{1.1em}
+\setlength{\leftmarginii}{1.0em}
+\setbeamertemplate{caption}[numbered]
+
+% ----- frame title: full-width navy bar + teal rule ------------------------
+\newsavebox{\acframetitlebox}
+\newlength{\acframetitlemax}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \setlength{\acframetitlemax}{\dimexpr\paperwidth-2.6cm\relax}%
+  \sbox{\acframetitlebox}{%
+    {\usebeamerfont{frametitle}\color{white}\insertframetitle}%
+    \ifx\insertframesubtitle\@empty\else
+      {\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\enspace|\enspace\insertframesubtitle}%
+    \fi}%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=3.4ex,dp=1.3ex,leftskip=0.55cm,rightskip=0.55cm]{frametitle}%
+    \ifdim\wd\acframetitlebox>\acframetitlemax
+      \resizebox{\acframetitlemax}{!}{\usebox{\acframetitlebox}}%
+    \else
+      \usebox{\acframetitlebox}%
+    \fi
+    \hfill\raisebox{0.2ex}{\acchainicon}%
+  \end{beamercolorbox}%
+  \nointerlineskip
+  \hbox{\color{acTeal}\rule{\paperwidth}{1.6pt}}%
+  \vskip0.15ex
+}
+\newcommand{\acchainicon}{%
+  \begin{tikzpicture}[baseline=-0.5ex,scale=0.42]
+    \foreach \x in {0,0.75,1.5}{\draw[acTeal,line width=0.6pt,rounded corners=0.5pt] (\x,-0.22) rectangle ++(0.5,0.44);}
+    \draw[acTeal!70!white,line width=0.6pt] (0.5,0) -- (0.75,0) (1.25,0) -- (1.5,0);
+  \end{tikzpicture}}
+
+% ----- footline: 3 coloured cells + progress bar ---------------------------
+\newlength{\acprogress}
+\setbeamertemplate{footline}{%
+  \leavevmode
+  \pgfmathsetlength{\acprogress}{\paperwidth*min(1,\insertframenumber/max(\inserttotalframenumber,1))}%
+  \vbox{%
+    \hbox{\textcolor{acTeal}{\rule{\acprogress}{1.2pt}}\textcolor{acLight}{\rule{\dimexpr\paperwidth-\acprogress\relax}{1.2pt}}}%
+    \nointerlineskip
+    \hbox{%
+      \begin{beamercolorbox}[wd=.34\paperwidth,ht=2.3ex,dp=0.9ex,leftskip=0.55cm]{footline left}%
+        \usebeamerfont{footline}\textbf{\insertshorttitle}%
+      \end{beamercolorbox}%
+      \begin{beamercolorbox}[wd=.54\paperwidth,ht=2.3ex,dp=0.9ex,center]{footline mid}%
+        \usebeamerfont{footline}\insertsectionhead%
+      \end{beamercolorbox}%
+      \begin{beamercolorbox}[wd=.12\paperwidth,ht=2.3ex,dp=0.9ex,right,rightskip=0.4cm]{footline right}%
+        \usebeamerfont{footline}\insertframenumber\,/\,\inserttotalframenumber%
+      \end{beamercolorbox}}}%
+}
+
+% ----- title page: full-bleed navy with a chain-of-agents graphic ----------
+\setbeamertemplate{title page}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[acNavy] (current page.south west) rectangle (current page.north east);
+    \fill[acNavyLight] ($(current page.south west)$) rectangle ($(current page.south east)+(0,0.9cm)$);
+    % decorative chain of blocks with agents on top
+    \begin{scope}[shift={($(current page.east)+(-5.9cm,-0.6cm)$)}]
+      \foreach \i in {0,1,2,3}{
+        \node[draw=acTeal,line width=0.8pt,fill=acNavyLight,rounded corners=2pt,
+          minimum width=0.95cm,minimum height=0.75cm,font=\tiny\ttfamily,text=acTeal!70!white]
+          (b\i) at (\i*1.35,0) {\#\i};
+        \node[circle,draw=acAmber,line width=0.8pt,fill=acNavy,minimum size=0.6cm,
+          font=\tiny\bfseries,text=acAmber] (a\i) at (\i*1.35,1.45) {AI};
+        \draw[acAmber!70!white,densely dashed,line width=0.5pt] (a\i) -- (b\i);
+      }
+      \foreach \i/\j in {0/1,1/2,2/3}{
+        \draw[-{Stealth[length=1.5mm]},acTeal,line width=0.8pt] (b\i) -- (b\j);
+        \draw[acAmber!60!white,line width=0.4pt] (a\i) -- (a\j);
+      }
+      \draw[acAmber!60!white,line width=0.4pt] (a0) to[bend left=35] (a3);
+      \draw[acAmber!60!white,line width=0.4pt] (a1) to[bend left=30] (a3);
+    \end{scope}
+    % accent bar and text
+    \fill[acTeal] ($(current page.north west)+(0.75cm,-1.35cm)$) rectangle ++(0.11cm,-3.15cm);
+    \node[anchor=north west,align=left,text width=8.1cm,inner sep=0pt]
+      at ($(current page.north west)+(1.1cm,-1.3cm)$) {%
+        \hyphenpenalty=10000\exhyphenpenalty=10000
+        {\color{acTeal}\scriptsize\bfseries\MakeUppercase{\coursename}\enspace\textbullet\enspace\MakeUppercase{\courselevel}}\\[0.35cm]
+        {\color{white}\fontsize{20}{23}\selectfont\bfseries\inserttitle}\\[0.25cm]
+        {\color{acTeal!55!white}\normalsize\insertsubtitle}\\[0.55cm]
+        {\color{white}\footnotesize\insertauthor}\\[0.08cm]
+        {\color{white!70!acNavy}\scriptsize\insertinstitute}};
+    \node[anchor=south west,text=white!75!acNavy,font=\tiny]
+      at ($(current page.south west)+(1.1cm,0.33cm)$) {\insertdate};
+    \node[anchor=south east,text=acTeal!70!white,font=\tiny\bfseries]
+      at ($(current page.south east)+(-0.6cm,0.33cm)$) {\projectname\ --- \projectlongname};
+  \end{tikzpicture}%
+}
+
+% ----- section divider: \weeksection{Title}{one-line description} ---------
+\newcommand{\weeksection}[2]{%
+  \section{#1}%
+  {\setbeamercolor{background canvas}{bg=acNavy}%
+   \begin{frame}[plain]
+     \begin{tikzpicture}[remember picture,overlay]
+       \fill[acNavy] (current page.south west) rectangle (current page.north east);
+       \node[anchor=north west,text=acTeal,font=\fontsize{54}{54}\selectfont\bfseries]
+         at ($(current page.north west)+(0.8cm,-0.9cm)$) {\two@digits{\insertsectionnumber}};
+       \fill[acTeal] ($(current page.north west)+(0.85cm,-3.05cm)$) rectangle ++(1.6cm,-0.07cm);
+       \node[anchor=north west,text=white,font=\Large\bfseries,text width=7.6cm,align=left]
+         (sectitle) at ($(current page.north west)+(0.8cm,-3.35cm)$) {\hyphenpenalty=10000\exhyphenpenalty=10000 #1};
+       \node[anchor=north west,text=white!72!acNavy,font=\footnotesize,text width=7.4cm,align=left]
+         at ($(sectitle.south west)+(0,-0.3cm)$) {#2};
+       \node[anchor=north west,text width=6.4cm,align=left,inner sep=0pt]
+         at ($(current page.north east)+(-6.9cm,-1.25cm)$) {%
+           {\color{acTeal}\tiny\bfseries ROADMAP OF THIS DECK}\\[0.2cm]
+           \setbeamercolor{section in toc}{fg=white}%
+           \setbeamercolor{section number projected}{bg=acTeal,fg=white}%
+           \setbeamerfont{section in toc}{size=\scriptsize}%
+           \tableofcontents[currentsection,hideallsubsections,sectionstyle=show/shaded]};
+       \node[anchor=south east,text=white!60!acNavy,font=\tiny]
+         at ($(current page.south east)+(-0.6cm,0.35cm)$) {\insertshorttitle};
+     \end{tikzpicture}
+   \end{frame}}%
+}
+\setbeamertemplate{section in toc}[square]
+\setbeamertemplate{section in toc shaded}[default][35]
+
+% ----- standard self-study frames ------------------------------------------
+% \studyguide{total hours}{prerequisites}{lab hours}
+\newcommand{\studyguide}[3]{%
+  \begin{frame}{How to use this deck}{Self-study guide}
+    \begin{columns}[T,onlytextwidth]
+      \begin{column}{0.48\textwidth}
+        \small
+        \begin{itemize}
+          \item \textbf{Estimated effort:} #1
+          \item \textbf{Hands-on lab:} #3
+          \item \textbf{Prerequisites:} #2
+          \item Read the slides in order. Every section ends with a short recap you can use as a checkpoint.
+          \item Solve the \emph{self-check} quiz before opening the answers in the appendix.
+          \item Code is in the \code{labs/} folder of the course repository.
+        \end{itemize}
+      \end{column}
+      \begin{column}{0.48\textwidth}
+        \footnotesize\textbf{Callout boxes used in this deck}\par\smallskip
+        \begin{definitionbox}{term}A precise definition you should be able to restate.\end{definitionbox}\vspace{-3pt}
+        \begin{keyidea}The one idea to remember from the slide.\end{keyidea}\vspace{-3pt}
+        \begin{attackbox}{attack}A threat or failure mode, and how it is mitigated.\end{attackbox}\vspace{-3pt}
+        \begin{projectbox}{capstone}How the topic is used in the \projectname{} project.\end{projectbox}
+      \end{column}
+    \end{columns}
+  \end{frame}}
+
+% \coursemap{current week 1..6, or 7 for the project}
+\newcommand{\coursemap}[1]{%
+  \begin{tikzpicture}[x=1cm,y=1cm,
+      wk/.style={draw=acNavy,fill=acLight,rounded corners=2pt,minimum width=1.85cm,
+        minimum height=1.25cm,align=center,font=\scriptsize,text=acNavy},
+      wkon/.style={wk,fill=acTeal,draw=acTeal,text=white,font=\scriptsize\bfseries}]
+    \foreach \n/\t in {1/{Blockchain\\foundations},2/{Consensus \&\\distributed trust},
+        3/{Smart contracts\\\& platforms},4/{Privacy, identity\\\& scalability},
+        5/{LLM agents \&\\multi-agent sys.},6/{Blockchain\\of agents}}{%
+      \ifnum\n=#1\relax
+        \node[wkon] (w\n) at (\n*2.05,0) {\textbf{W\n}\\[1pt]\t};
+      \else
+        \node[wk] (w\n) at (\n*2.05,0) {\textbf{W\n}\\[1pt]\t};
+      \fi}
+    \foreach \a/\b in {1/2,2/3,3/4,4/5,5/6}{\draw[acarrow] (w\a) -- (w\b);}
+    \ifnum#1=7\relax
+      \node[wkon,minimum width=12.1cm,minimum height=0.8cm] (pj) at (7.175,-1.55)
+        {Capstone: \projectname{} --- 8 work packages $\times$ 5 sub-projects = 40 students};
+    \else
+      \node[wk,minimum width=12.1cm,minimum height=0.8cm,fill=acAmber!15,draw=acAmber] (pj) at (7.175,-1.55)
+        {Capstone: \projectname{} --- 8 work packages $\times$ 5 sub-projects = 40 students};
+    \fi
+    \foreach \n in {1,...,6}{\draw[acmsg,draw=acAmber] (w\n.south) -- (w\n.south |- pj.north);}
+    \node[aclabel,anchor=north] at (7.175,-2.05) {theory: 6 weeks $\times$ $\approx$70 slides, each with a lab that feeds the capstone};
+  \end{tikzpicture}}
+
+\mode<all>

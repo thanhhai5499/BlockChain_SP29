@@ -1,0 +1,284 @@
+% ===================== Section 1: Why blockchain? (10) ======================
+\weeksection{Why Blockchain?}{Trust, double spending, a short history, the types of blockchain, and when \emph{not} to use one.}
+
+\begin{frame}{Trust in digital systems}{Centralised vs distributed ledgers}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{\small Centralised ledger}\par\smallskip
+      \begin{tikzpicture}[scale=0.75]
+        \node[acdb,minimum width=1.2cm,minimum height=0.9cm] (db) at (0,0) {Bank\\DB};
+        \foreach \a/\n in {90/A,210/B,330/C}{\node[acnode] (\n) at (\a:1.6) {\n}; \draw[acarrow] (\n) -- (db);}
+      \end{tikzpicture}
+      \begin{itemize}\footnotesize
+        \item One operator orders transactions and holds \emph{the} truth.
+        \item Fast, simple and cheap; privacy is easy.
+        \item \xmark\ Single point of failure, censorship and silent tampering.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{\small Distributed ledger}\par\smallskip
+      \begin{tikzpicture}[scale=0.8]
+        \foreach \a/\n in {90/A,210/B,330/C}{\node[acnode] (\n) at (\a:1.2) {\n};}
+        \foreach \a/\n in {90/A,210/B,330/C}{\node[acdb,minimum width=0.55cm,minimum height=0.45cm] at ($(\a:1.2)+(\a:0.75)$) {};}
+        \draw[acmsg,<->] (A) -- (B); \draw[acmsg,<->] (B) -- (C); \draw[acmsg,<->] (C) -- (A);
+      \end{tikzpicture}
+      \begin{itemize}\footnotesize
+        \item Every participant keeps a replica; a \term{consensus protocol} fixes the order.
+        \item \cmark\ No single operator; history is auditable and tamper-evident.
+        \item \xmark\ Slower, costlier, and harder to keep private.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \begin{keyidea}
+    A blockchain replaces trust in one \emph{institution} with trust in \emph{mathematics} (cryptography) and in an \emph{honest majority} (consensus).
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{The double-spending problem}{Why digital money was hard before 2008}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \small
+      A digital token is just bits, and bits can be copied: Alice can send the \emph{same} coin to Bob and to Carol.
+      \begin{itemize}
+        \item \textbf{Classic fix:} a trusted central party (a bank) keeps the only ledger and rejects the second spend.
+        \item \textbf{Bitcoin's fix:} everyone agrees on a single \emph{ordering} of transactions. The first spend in the agreed order wins, and the second is invalid.
+      \end{itemize}
+      \begin{definitionbox}{double spending}
+        Spending the same digital asset more than once by exploiting the lack of a globally agreed transaction order.
+      \end{definitionbox}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[acnode] (A) at (0,0) {Alice};
+        \node[acgoodnode] (B) at (2.4,1.2) {Bob};
+        \node[acgoodnode] (C) at (2.4,-1.2) {Carol};
+        \node[acbox,fill=acAmber!20] (coin) at (0,1.3) {coin \#42};
+        \draw[acflow] (A) -- node[above,sloped,aclabel]{tx$_1$: \#42$\to$Bob} (B);
+        \draw[acbadmsg] (A) -- node[below,sloped,aclabel]{tx$_2$: \#42$\to$Carol} (C);
+        \node[aclabel,text width=4.2cm] at (1.2,-2.3) {Without a shared order, Bob and Carol each believe they own coin \#42.};
+      \end{tikzpicture}
+      \begin{projectbox}{AgentChain-Sec}
+        Agents face the same problem: one agent must not tell some peers \enquote{threat resolved} and others \enquote{threat active} (\emph{equivocation}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{A short history of the ideas}{Blockchain is a combination of 30 years of research}
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \draw[acNavy,line width=1.2pt,-{Stealth}] (0,0) -- (14.6,0);
+    \foreach \x/\y/\t/\d/\c in {
+        0.5/1/1979/{Merkle\\trees}/acBlue,
+        1.9/-1/1982/{Byzantine\\Generals}/acBlue,
+        3.3/1/1991/{Haber--Stornetta\\time-stamping}/acBlue,
+        4.7/-1/1997/{Hashcash\\(PoW)}/acBlue,
+        6.1/1/1998/{b-money,\\bit gold}/acBlue,
+        7.5/-1/1999/{PBFT}/acBlue,
+        8.9/1/2008/{Bitcoin\\white paper}/acTeal,
+        10.3/-1/2015/{Ethereum\\smart contracts}/acTeal,
+        11.7/1/2018/{Fabric, Cosmos,\\permissioned BFT}/acTeal,
+        13.1/-1/2022+/{PoS, rollups,\\AI agents on-chain}/acAmber}{
+      \fill[\c] (\x,0) circle (3pt);
+      \draw[\c,line width=0.5pt] (\x,0) -- (\x,0.55*\y);
+      \node[font=\scriptsize\bfseries,text=\c] at (\x,0.75*\y) {\t};
+      \node[font=\tiny,align=center,text=acText] at (\x,1.3*\y) {\d};
+    }
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{Ingredients} (blue): hash-linked time-stamps \cite{haber1991timestamp}, Merkle trees \cite{merkle1988signature}, proof-of-work \cite{dwork1993pricing,back2002hashcash}, Byzantine agreement \cite{lamport1982byzantine,castro1999pbft}.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{Synthesis} (teal): Nakamoto combined them into an open, permissionless system \cite{nakamoto2008bitcoin}. Ethereum generalised it to programmable state \cite{buterin2014ethereum}. \textbf{Frontier} (amber): autonomous AI agents as ledger participants.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What is a blockchain?}{A working definition}
+  \begin{definitionbox}{blockchain}
+    A \textbf{replicated, append-only ledger}. Records are grouped into \textbf{blocks}, and each block commits to its predecessor by a \textbf{cryptographic hash}. Mutually distrusting \textbf{nodes} maintain it and agree on its content through a \textbf{consensus protocol}.
+  \end{definitionbox}
+  \vspace{2pt}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Properties we want}
+      \begin{itemize}\footnotesize
+        \item \term{Integrity / tamper-evidence}: any change to past data is detectable.
+        \item \term{Append-only}: data is added, never edited in place.
+        \item \term{Consistency}: honest nodes agree on the same prefix of history.
+        \item \term{Availability}: the ledger survives the failure of individual nodes.
+        \item \term{Auditability}: anyone with access can re-verify everything.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Properties we do \emph{not} automatically get}
+      \begin{itemize}\footnotesize
+        \item \textbf{Truth of inputs:} garbage in, immutable garbage out (the \emph{oracle problem}).
+        \item \textbf{Confidentiality:} public ledgers are transparent by default (Week~4).
+        \item \textbf{Speed:} consensus costs latency and throughput.
+        \item \textbf{Absolute immutability:} history is only as hard to rewrite as consensus makes it.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{A layered view of a blockchain system}{Use this stack to place every topic of the course}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[every node/.style={minimum width=6.4cm,minimum height=0.62cm}]
+        \node[aclayer=acAmber] (app) at (0,3.5) {\textbf{Application}: wallets, dApps, \textbf{AI security agents}};
+        \node[aclayer=acPurple] (sc) at (0,2.8) {\textbf{Contract}: scripts, smart contracts, VMs (W3)};
+        \node[aclayer=acGreen] (inc) at (0,2.1) {\textbf{Incentive}: rewards, fees, staking, slashing (W2, W6)};
+        \node[aclayer=acRed] (con) at (0,1.4) {\textbf{Consensus}: PoW, PoS, BFT (W2)};
+        \node[aclayer=acBlue] (net) at (0,0.7) {\textbf{Network}: P2P overlay, gossip, discovery (W1)};
+        \node[aclayer=acNavy] (dat) at (0,0) {\textbf{Data}: blocks, hashes, Merkle trees, signatures (W1)};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      This layered model is widely used in surveys \cite{zheng2017overview}.
+      \begin{itemize}
+        \item Each layer relies only on the guarantees of the layers below it.
+        \item Attacks also follow the layers: a broken signature scheme (data), an eclipse attack (network) and a 51\% attack (consensus) each break a different layer.
+        \item Privacy and identity (W4) cut across all layers.
+      \end{itemize}
+      \begin{projectbox}{layers}
+        In \projectname{}, the \emph{application} layer is a population of LLM agents, but the agents also run the \emph{consensus} layer. That is what makes them \enquote{nodes}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Types of blockchain}{Who may read, write and validate?}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{>{\bfseries}l X X X}
+    \toprule
+     & \textbf{Public / permissionless} & \textbf{Consortium / permissioned} & \textbf{Private} \\
+    \midrule
+    Who validates & Anyone (PoW/PoS) & A known set of organisations & One organisation \\
+    Who reads & Anyone & Members (optionally the public) & Internal users \\
+    Identity & Pseudonymous keys & Certificates, PKI, DIDs & Corporate IAM \\
+    Consensus & Nakamoto PoW, PoS & BFT (PBFT, QBFT, Raft, Tendermint) & Raft / crash-fault \\
+    Throughput & 7--$\sim$100 tx/s on L1 & 100s--1000s tx/s & 1000s+ tx/s \\
+    Finality & Probabilistic or economic & Immediate (deterministic) & Immediate \\
+    Examples & Bitcoin, Ethereum & Hyperledger Fabric/Besu, Cosmos zones & Internal audit ledgers \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.1cm}
+  \begin{projectbox}{design choice}
+    \projectname{} is a \textbf{consortium} chain. Its validators are the security agents of the participating organisations: a known set, admitted by credentials (\SP{10}) and running BFT consensus with fast finality (\SP{01}, \SP{03}).
+  \end{projectbox}
+\end{frame}
+
+\begin{frame}{Do you need a blockchain?}{A decision procedure adapted from W\"ust \& Gervais \cite{wust2018need}}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.32cm and 0.35cm,
+          q/.style={acbox,fill=acLight,text width=2.5cm,font=\tiny},
+          no/.style={acbox,fill=acRed!12,draw=acRed,font=\tiny\bfseries,text width=1.4cm},
+          yes/.style={acbox,fill=acGreen!15,draw=acGreen,font=\tiny\bfseries,text width=1.6cm}]
+        \node[q] (q1) {Need to store shared state?};
+        \node[q,below=of q1] (q2) {Multiple writers?};
+        \node[q,below=of q2] (q3) {Can an always-online trusted third party do it?};
+        \node[q,below=of q3] (q4) {Are all writers known?};
+        \node[q,below=of q4] (q5) {Are all writers trusted?};
+        \node[no,right=of q1] (n1) {No blockchain};
+        \node[no,right=of q2] (n2) {No blockchain};
+        \node[no,right=of q3] (n3) {No blockchain};
+        \node[yes,left=of q4] (p1) {Permissionless};
+        \node[no,right=of q5] (n5) {No blockchain};
+        \node[yes,below left=0.3cm and -0.6cm of q5] (pp) {Public permissioned};
+        \node[yes,below right=0.3cm and -0.6cm of q5] (pr) {Private permissioned};
+        \draw[acarrow] (q1) -- node[aclabel,above]{no} (n1);
+        \draw[acarrow] (q2) -- node[aclabel,above]{no} (n2);
+        \draw[acarrow] (q3) -- node[aclabel,above]{yes} (n3);
+        \draw[acarrow] (q4) -- node[aclabel,above]{no} (p1);
+        \draw[acarrow] (q5) -- node[aclabel,above]{yes} (n5);
+        \draw[acarrow] (q1) -- node[aclabel,right]{yes} (q2);
+        \draw[acarrow] (q2) -- node[aclabel,right]{yes} (q3);
+        \draw[acarrow] (q3) -- node[aclabel,right]{no} (q4);
+        \draw[acarrow] (q4) -- node[aclabel,right]{yes} (q5);
+        \draw[acarrow] (q5) -- node[aclabel,left,pos=0.4]{no; public verifiability} (pp);
+        \draw[acarrow] (q5) -- node[aclabel,right,pos=0.4]{no; private} (pr);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \begin{examplebox}{apply it}
+        \footnotesize
+        Cross-organisation security agents: shared state (\cmark), many writers (\cmark), no TTP accepted by all (\cmark), writers known (\cmark), writers \emph{not} fully trusted, because any agent may be compromised (\cmark).\par
+        $\Rightarrow$ \textbf{permissioned blockchain}.
+      \end{examplebox}
+      \begin{attackbox}{hype}
+        \footnotesize Most \enquote{blockchain} proposals fail this test. A signed, replicated database is often enough.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Application landscape}{Where blockchains are used beyond cryptocurrency}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{notebox}{Finance \& assets}
+        Payments, stablecoins, DeFi, tokenised securities, cross-border settlement.
+      \end{notebox}
+      \begin{notebox}{Supply chain}
+        Provenance of goods, anti-counterfeiting, certificates of origin.
+      \end{notebox}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{notebox}{Identity \& credentials}
+        Self-sovereign identity, diplomas, KYC re-use, DIDs (Week~4).
+      \end{notebox}
+      \begin{notebox}{Healthcare \& data}
+        Consent management, audit of access to records, research data sharing.
+      \end{notebox}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{notebox}[colframe=acTeal,colbacktitle=acTeal,colback=acTeal!6]{Cyber security (our focus)}
+        \begin{itemize}\footnotesize
+          \item Tamper-evident logs and audit trails
+          \item Collaborative intrusion detection \cite{meng2018intrusion,alexopoulos2017towards}
+          \item Threat-intelligence sharing
+          \item Decentralised PKI, firmware integrity for IoT
+          \item Coordinating autonomous AI defenders
+        \end{itemize}
+      \end{notebox}
+    \end{column}
+  \end{columns}
+  \begin{keyidea}
+    Good use cases share three features: \textbf{several parties}, \textbf{no trusted operator}, and a high cost when records are \textbf{disputed or tampered with}.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Why blockchain?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item A blockchain is a \textbf{replicated, append-only, hash-linked ledger} maintained by \textbf{consensus}.
+        \item It solves \textbf{double spending} and, more generally, \textbf{equivocation}, by agreeing on a single order of events.
+        \item It is built from older ideas: time-stamping, Merkle trees, PoW, Byzantine agreement.
+        \item Types differ in \textbf{who may validate}: public, consortium or private.
+        \item Use one only when there are several writers, no trusted third party, and a need for verifiability.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Give one property a blockchain provides and one it does \emph{not}.
+          \item Why does an agreed \emph{order} of transactions prevent double spending?
+          \item Run the decision procedure for a single company's internal HR database. What is the answer?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

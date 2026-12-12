@@ -1,0 +1,271 @@
+% ===================== Section 3: Toolchain (10) ============================
+\weeksection{Development Toolchain}{Local chains, compilers, ABI encoding, web3.py, testing, gas profiling and safe deployment.}
+
+\begin{frame}{The toolchain landscape}{What professionals use}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Need} & \textbf{Tools} & \textbf{In this course} \\
+    \midrule
+    Compiler & \code{solc} (native or \code{solcjs}), Vyper & \code{solc} 0.8.24 through \code{py-solc-x} \\
+    Local chain & \textbf{Anvil} (Foundry), Hardhat Network, Ganache (retired) & \textbf{Anvil}; an in-process EVM for tests \\
+    Framework & \textbf{Foundry} (forge, cast, anvil), Hardhat, Ape & Optional: \code{forge test} for Solidity-native tests \\
+    Client library & \textbf{web3.py}, ethers.js, viem & \textbf{web3.py}, since agents are written in Python \\
+    Security & Slither, Mythril, Echidna, Foundry fuzzing & Slither in the lab extension \\
+    IDE & Remix (browser), VS Code + Solidity extension & Either \\
+    Consortium node & Hyperledger Besu (QBFT), GoQuorum & Besu in \SP{01} \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    Everything targets the same EVM. Code tested on Anvil runs unchanged on a Besu QBFT consortium; only the RPC URL and the keys change.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}[fragile]{Local chains: Anvil}{A blockchain on your laptop}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+\begin{lstlisting}[style=sh,basicstyle=\ttfamily\scriptsize]
+$ anvil
+Available Accounts
+(0) 0xf39F...2266 (10000 ETH)
+(1) 0x7099...79C8 (10000 ETH)
+...
+Private Keys
+(0) 0xac09...ff80
+...
+Listening on 127.0.0.1:8545
+\end{lstlisting}
+      \footnotesize
+      \begin{itemize}
+        \item 10 pre-funded, \textbf{unlocked} test accounts.
+        \item A block is mined instantly for each transaction (configurable with \code{--block-time}).
+        \item \code{--fork-url} copies the state of a live chain for realistic tests.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{attackbox}{test keys are public}
+        \footnotesize Anvil's keys are the same on every machine and widely published. Never send real funds to them, and never reuse them outside local tests.
+      \end{attackbox}
+      \begin{notebox}{Public test networks}
+        \footnotesize Sepolia (and successors) offer realistic latency and other participants. Use them for integration demos, with faucet-funded keys only.
+      \end{notebox}
+      \begin{projectbox}{dev $\to$ prod}
+        \footnotesize Each student develops on Anvil; integration runs on the shared Besu QBFT network of \SP{01} and the testbed of \SP{37}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Compiling: bytecode and ABI}{What \code{solc} produces}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+\begin{lstlisting}[style=json,basicstyle=\ttfamily\tiny]
+[{"type": "function", "name": "vote",
+  "inputs": [{"name": "id", "type": "uint256"},
+             {"name": "confirm", "type": "bool"}],
+  "outputs": [], "stateMutability": "nonpayable"},
+ {"type": "event", "name": "ThreatConfirmed",
+  "inputs": [{"name": "id", "type": "uint256", "indexed": true},
+             {"name": "indicator", "type": "string", "indexed": false},
+             {"name": "severity", "type": "uint8", "indexed": false}],
+  "anonymous": false}]
+\end{lstlisting}
+      \footnotesize An excerpt of \code{build/ThreatReport.json}, the ABI produced by the lab's \code{build.py}.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Creation bytecode}: runs the constructor and returns the \textbf{runtime bytecode}, which is stored at the contract address.
+        \item \textbf{ABI}: the contract's interface for clients.
+        \item The \textbf{standard-JSON} interface is the same for native \code{solc}, \code{solcjs} and \code{py-solc-x}.
+        \item Enable the \textbf{optimizer}: it trades deployment cost against runtime cost (the \code{runs} parameter).
+      \end{itemize}
+      \begin{keyidea}
+        Pin the compiler version (\code{0.8.24}) for reproducible builds. Anyone can then verify that the deployed bytecode matches the published source.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{ABI encoding}{What the \code{data} field of a transaction contains}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \small
+      Calling \code{vote(1, true)}:
+      \begin{enumerate}\footnotesize
+        \item \textbf{Function selector} = first 4 bytes of \code{keccak256("vote(uint256,bool)")} = \code{0xc9d27afe}.
+        \item Each static argument is padded to 32 bytes:
+      \end{enumerate}
+      \par\smallskip
+      {\ttfamily\tiny
+      \colorbox{acAmber!25}{c9d27afe}\\
+      \colorbox{acTeal!15}{0000000000000000000000000000000000000000000000000000000000000001}\\
+      \colorbox{acBlue!15}{0000000000000000000000000000000000000000000000000000000000000001}}
+      \par\medskip
+      \footnotesize Dynamic types (\code{string}, \code{bytes}, arrays) are encoded as an \textbf{offset} in the head and \textbf{length + content} in the tail.
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{examplebox}{other selectors}
+        \scriptsize\ttfamily
+        report(string,uint8,bytes32)\ \ 96e0c02d\\
+        isActive(address)\ \ \ \ \ \ \ \ \ \ \ \ \ 9f8a13d7\\
+        transfer(address,uint256)\ \ \ \ \ a9059cbb
+      \end{examplebox}
+      \begin{attackbox}{blind signing}
+        \footnotesize A wallet that shows only raw \code{data} lets users sign anything. An agent's signing component must \textbf{decode and check} every call before signing it (\SP{31}).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{web3.py essentials}{Talking to contracts from Python agents}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+\begin{lstlisting}[style=py,basicstyle=\ttfamily\tiny]
+from web3 import Web3
+w3 = Web3(Web3.HTTPProvider("http://127.0.0.1:8545"))
+tr = w3.eth.contract(address=addr, abi=abi)
+
+# read: a call, free and local
+state = tr.functions.reports(1).call()
+
+# write: a transaction (Anvil unlocks its test accounts)
+tx_hash = tr.functions.vote(1, True).transact({"from": me})
+receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
+assert receipt.status == 1
+
+# events: poll a block range
+for ev in tr.events.ThreatReported().get_logs(from_block=10):
+    print(ev["args"]["indicator"])
+
+# production: sign locally with the agent's key
+acct = w3.eth.account.from_key(AGENT_KEY)
+tx = tr.functions.vote(1, True).build_transaction(
+        {"from": acct.address, "nonce": w3.eth.get_transaction_count(acct.address)})
+signed = acct.sign_transaction(tx)
+w3.eth.send_raw_transaction(signed.raw_transaction)
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \code{.call()} for reads, \code{.transact()} or \code{build\_transaction} + sign for writes.
+        \item Always wait for the receipt and check \code{status}.
+        \item \code{get\_logs} for history; poll or subscribe (WebSocket) for new events.
+      \end{itemize}
+      \begin{attackbox}{key handling}
+        \footnotesize In production, an agent's key must never be in source code or in the LLM's context window. Load it from a secrets manager or HSM, and sign in a separate, minimal component (\SP{02}).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Testing smart contracts}{Bugs are permanent; tests are cheap}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \fill[acTeal!25] (-2.6,0) -- (2.6,0) -- (1.9,0.8) -- (-1.9,0.8) -- cycle;
+        \fill[acBlue!20] (-1.9,0.8) -- (1.9,0.8) -- (1.2,1.6) -- (-1.2,1.6) -- cycle;
+        \fill[acPurple!20] (-1.2,1.6) -- (1.2,1.6) -- (0.5,2.4) -- (-0.5,2.4) -- cycle;
+        \fill[acRed!20] (-0.5,2.4) -- (0.5,2.4) -- (0,3.0) -- cycle;
+        \node[font=\tiny] at (0,0.4) {unit tests (every function, every revert)};
+        \node[font=\tiny] at (0,1.2) {fuzz / property tests};
+        \node[font=\tiny] at (0,2.0) {invariants};
+        \node[font=\tiny,align=center] at (0,2.65) {formal};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Unit tests}: the happy path \emph{and} every revert condition. The lab has 6 pytest tests on an in-process EVM.
+        \item \textbf{Fuzzing}: random inputs (\code{forge test} fuzzing, Echidna).
+        \item \textbf{Invariants}: properties that must always hold, \eg \enquote{$\sum$ stakes = contract balance} or \enquote{a report is never both Confirmed and Rejected}.
+        \item \textbf{Formal verification}: prove the invariants for all inputs (SMTChecker, Certora).
+      \end{itemize}
+      \begin{projectbox}{acceptance criterion}
+        \footnotesize Every contract delivered in the capstone needs unit tests for each function and revert, plus at least \textbf{two invariants} (rubric, \SP{38}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Gas profiling and optimisation}{Cheaper contracts are also simpler contracts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}X X@{}}
+        \toprule
+        \textbf{Technique} & \textbf{Why it saves gas} \\
+        \midrule
+        Pack small types into one 32-byte slot & Fewer \code{SSTORE}s \\
+        \code{immutable} / \code{constant} & Stored in the code, not in storage \\
+        \code{calldata} for external inputs & No copy into memory \\
+        Custom errors instead of strings & Smaller bytecode and revert data \\
+        Emit events instead of storing history & Logs are about 20$\times$ cheaper \\
+        Avoid unbounded loops & Bounded gas, and no DoS \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{examplebox}{measure, don't guess}
+        \footnotesize The receipt's \code{gasUsed} is the ground truth. In the lab, compare the gas of \code{report()} with a 10-byte and a 100-byte indicator. Why do they differ?
+      \end{examplebox}
+      \begin{attackbox}{premature optimisation}
+        \footnotesize Clever assembly tricks have caused real losses. On a consortium chain, gas is cheap: optimise for \textbf{clarity and safety} first.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Deployment and key management}{The last step is the riskiest}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{A safe deployment pipeline}
+      \begin{enumerate}\footnotesize
+        \item Tagged, reviewed commit; pinned compiler; reproducible build.
+        \item Scripted deployment (never by hand), first to a test network.
+        \item Deployer key in a hardware wallet or multisig; ownership transferred to \textbf{governance} immediately.
+        \item Publish source and verify the bytecode (Sourcify, block explorers).
+        \item Record addresses and ABIs in version control (\code{deployments.json}).
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{attackbox}{leaked keys}
+        \footnotesize Private keys committed to Git repositories are found by automated scanners within minutes. Use \code{.gitignore}, environment variables, secret scanning, and separate keys per environment.
+      \end{attackbox}
+      \begin{projectbox}{SP40}
+        \footnotesize The integration lead owns the deployment scripts and CI. No student deploys shared contracts from a laptop key.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Development toolchain}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Anvil + solc + web3.py are enough to build and test EVM applications in Python.
+        \item \code{solc} produces bytecode and an ABI; pin versions for reproducibility.
+        \item Calldata = 4-byte selector + 32-byte-padded arguments.
+        \item Reads are calls; writes are signed transactions; check receipts.
+        \item Test pyramid: unit, fuzz, invariants, formal.
+        \item Deploy by script, hand control to governance, protect keys.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Compute (with web3.py) the selector of \code{setStatus(address,uint8)}.
+          \item Why is a reverted transaction still visible on-chain?
+          \item State one invariant for \code{AgentRegistry}.
+          \item Why must an LLM agent never see its own private key?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

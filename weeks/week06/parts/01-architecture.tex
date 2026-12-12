@@ -1,0 +1,238 @@
+% ===================== Section 1: Why and architecture (10) =================
+\weeksection{Why a Blockchain of Agents: Reference Architecture}{Requirements, alternatives, related work, the layered \projectname{} architecture, end-to-end data flow, the on-chain/off-chain split, shared schemas and the contract suite.}
+
+\begin{frame}{Requirements}{What an autonomous, cross-organisation defence must guarantee}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Requirement} & \textbf{Meaning} & \textbf{Course tool} \\
+    \midrule
+    R1 No single point of control & No organisation, server or agent can rewrite history or override others alone & BFT ledger (W1--2) \\
+    R2 Tolerance of compromised agents & Correct decisions while fewer than a threshold of agents are Byzantine & BFT, quorums (W2) \\
+    R3 Accountability & Every alert, vote and action is attributable and auditable & Signatures, DIDs, events (W1, W3, W4) \\
+    R4 Enforced rules & Who may do what is enforced, not merely agreed & Smart contracts (W3) \\
+    R5 Privacy & Evidence is shared without exposing sensitive data & PETs, off-chain storage (W4) \\
+    R6 Speed & Decisions in seconds, with fast finality & QBFT, batching (W2, W4) \\
+    R7 Robust judgment & Hallucinations and injections do not become facts & Guards, committees, reputation (W5--6) \\
+    R8 Governability & Humans set and change the rules, and can stop the system & DAO, circuit breakers (W6) \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.1cm}
+  \begin{keyidea}
+    Requirements R1--R4 are exactly the decision procedure of Week~1: several writers, no trusted third party, accountability needed. A blockchain is justified here.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Alternatives, and why they fall short}{Design comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{@{}l X X X@{}}
+    \toprule
+    & \textbf{Central SOC platform} & \textbf{Multi-agent system without ledger} & \textbf{Blockchain of agents} \\
+    \midrule
+    Control & One operator & The orchestrator agent or its host & Consortium; rules in contracts \\
+    Compromise of one party & Total & Often total (orchestrator) & Tolerated below threshold \\
+    Shared history & Operator's database & Message logs, editable & BFT-ordered, tamper-evident \\
+    Accountability & Operator's logs & Weak & Signed, attributable, permanent \\
+    Cross-org trust & Contracts and legal agreements & Ad hoc & Cryptographic + economic \\
+    Speed & Fast & Fast & Seconds (QBFT) \\
+    Complexity & Low & Medium & High \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{attackbox}{be honest about costs}
+    \footnotesize Inside \emph{one} organisation with a trusted security team, a central platform with good logging is simpler and usually better. The blockchain of agents earns its complexity in \textbf{multi-party} settings, or when the defence must survive the compromise of any single party.
+  \end{attackbox}
+\end{frame}
+
+\begin{frame}{Related work}{Where this design comes from}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Multi-agent systems + blockchain}: a systematic review maps how ledgers provide trust, reputation and coordination for MAS \cite{calvaresi2018multiagent}.
+        \item \textbf{Blockchain for AI}: data provenance, decentralised marketplaces and auditable models \cite{salah2019blockchain,dinh2018ai}.
+        \item \textbf{Collaborative intrusion detection with blockchain}: trust and alert-sharing among IDS nodes \cite{meng2018intrusion,alexopoulos2017towards}.
+        \item \textbf{Blockchain-coordinated federated learning}: incentives and auditability \cite{kim2020blockchained,weng2021deepchain}.
+        \item \textbf{Verifiable ML}: zkML \cite{kang2022zkml}, optimistic ML \cite{conway2024opml}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{keyidea}
+        \textbf{What is new in \projectname}: the nodes are \textbf{LLM agents} whose judgments are non-deterministic and manipulable. Ordering their messages is solved (W2); agreeing on the \emph{truth} of their judgments, and keeping them accountable, is the research core.
+      \end{keyidea}
+      \begin{notebox}{For your report}
+        \footnotesize Each sub-project report needs a related-work section of 5--10 papers. Start from these references and Weeks 1--5, then use citation search to follow them forward.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The \projectname{} reference architecture}{Six layers, eight work packages}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \begin{tikzpicture}[every node/.style={minimum width=8.6cm,minimum height=0.62cm}]
+        \node[aclayer=acAmber] (l5) at (0,4.2) {\textbf{L5 Applications}: dashboards, audit explorer, benchmarks (WP8)};
+        \node[aclayer=acPurple] (l4) at (0,3.4) {\textbf{L4 Agent runtime}: LLM, tools, memory, guards, signer (WP3, WP4, WP7)};
+        \node[aclayer=acRed] (l3) at (0,2.6) {\textbf{L3 Coordination contracts}: alerts, tasks, playbooks, intel, policy (WP5, WP6)};
+        \node[aclayer=acGreen] (l2) at (0,1.8) {\textbf{L2 Trust \& identity}: DIDs, credentials, registry, reputation, stake (WP2)};
+        \node[aclayer=acBlue] (l1) at (0,1.0) {\textbf{L1 Ledger}: Besu QBFT, agent SDK, evidence anchoring (WP1)};
+        \node[aclayer=acNavy] (l0) at (0,0.2) {\textbf{L0 Monitored network}: testbed, traffic, hosts, enforcement points (WP8)};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Each layer uses only the guarantees of the layers below it.
+        \item \textbf{Governance} (WP8, \SP{36}) cuts across L2--L3: it changes parameters, admits members and approves models.
+        \item \textbf{Safety} (WP7) cuts across L4: guards, Byzantine detection, red teaming, audit, supply chain.
+      \end{itemize}
+      \begin{keyidea}
+        Every one of the 40 sub-projects owns a well-defined box in this picture, with interfaces to its neighbours.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{End-to-end data flow}{From a packet to a blocked attacker}
+  \centering
+  \begin{tikzpicture}[node distance=0.3cm and 0.35cm,every node/.style={font=\scriptsize}]
+    \node[achost,minimum width=1.4cm,minimum height=0.8cm] (net) {network\\traffic};
+    \node[acagent,right=of net,minimum size=1.0cm] (s) {sentinel};
+    \node[acblockhl,right=of s,minimum width=1.6cm] (ac) {AlertConsensus\\\tiny openAlert};
+    \node[acagent,right=of ac,minimum size=1.0cm] (an) {analyst\\[-2pt]\tiny committee};
+    \node[acblockhl,below=0.9cm of an,minimum width=1.6cm] (fin) {finalize\\\tiny 2/3 weighted};
+    \node[acblockhl,left=of fin,minimum width=1.6cm] (pb) {Playbook\\\tiny ActionRequested};
+    \node[acagent,left=of pb,minimum size=1.0cm] (r) {responder};
+    \node[achost,left=of r,minimum width=1.4cm,minimum height=0.8cm] (fw) {firewall\\/ SDN};
+    \node[acbox,right=0.35cm of fin,fill=acAmber!12,text width=1.6cm] (rep) {reputation update};
+    \node[acbox,below=0.5cm of pb,fill=acLight,text width=3.6cm] (aud) {auditor agents read every event (\SP{34})};
+    \draw[acarrow] (net) -- (s); \draw[acflow] (s) -- node[aclabel,above]{1} (ac); \draw[acmsg] (ac) -- node[aclabel,above]{2} (an);
+    \draw[acflow] (an) -- node[aclabel,right]{3 commit/reveal} (fin); \draw[acflow] (fin) -- node[aclabel,above]{4} (pb);
+    \draw[acmsg] (pb) -- node[aclabel,above]{5} (r); \draw[acflow] (r) -- node[aclabel,above]{6} (fw);
+    \draw[acarrow] (fin) -- (rep); \draw[acmsg] (pb) -- (aud);
+    \draw[acflow] (r) to[bend right=40] node[aclabel,below]{7 reportExecuted} (pb);
+  \end{tikzpicture}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      1 alert with evidence hash; 2 event to a selected committee; 3 independent hidden votes, then reveal; 4 confirmed alerts trigger the playbook; 5--6 a responder enforces the bounded action; 7 the result is recorded.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{this is the lab}
+        \footnotesize The Week~6 lab implements steps 1--7 on an in-process EVM. The capstone builds each step properly, on a real QBFT network with real agents.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The on-chain / off-chain split}{What lives where}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Artefact} & \textbf{On-chain} & \textbf{Off-chain} \\
+    \midrule
+    Agent identity & DID, key, role, status, stake, reputation & DID document details, model card \\
+    Alert & id, reporter, indicator (if shareable), severity, evidence hash, phase & Raw logs, PCAPs (encrypted, IPFS/S3) \\
+    Vote / verdict & Commitment, revealed label, weight & Reasoning text, tool traces (hashed) \\
+    Threat intelligence & STIX object hash, signer, status, confidence & STIX JSON \\
+    Response action & Requested action, target, executor, result hash & Device configurations, command output \\
+    Model / prompt & Hash, version, approval status & Weights, prompt files \\
+    Policies \& rules & Contracts and parameters & Human-readable documentation \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    \textbf{On-chain} = what agents must \emph{agree on}, \emph{enforce} or \emph{audit later}. \textbf{Off-chain} = bulky, sensitive or private data, always bound to the chain by a hash.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}[fragile]{Shared message schemas}{The integration contract between 40 sub-projects}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+\begin{lstlisting}[style=json,basicstyle=\ttfamily\tiny]
+{
+  "schema": "agentchain/alert/v1",
+  "id": "0x3f2a...91",
+  "reporter": "did:ethr:agentchain:0x7099...79C8",
+  "observedAt": "2026-10-31T00:02:51Z",
+  "indicator": {"type": "ipv4", "value": "198.51.100.77"},
+  "category": "reconnaissance",
+  "attackTechniques": ["T1046"],
+  "severity": 4,
+  "confidence": 0.85,
+  "evidence": [{"uri": "ipfs://bafy...", "sha256": "9c1e...",
+                "encryption": "threshold-3-of-5"}],
+  "privacy": {"class": "internal", "piiRedacted": true},
+  "modelHash": "sha256:51ab...", "promptHash": "sha256:d3ad...",
+  "signature": "0x..."
+}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \textbf{Five core schemas} (JSON Schema, versioned):
+      \begin{itemize}
+        \item \code{AgentMessage}: the signed envelope for everything;
+        \item \code{Alert} (shown);
+        \item \code{Verdict}: label, confidence, techniques, evidence references;
+        \item \code{ThreatIntel}: STIX 2.1 object + hash;
+        \item \code{ResponseAction}: action, target, scope, expiry, approval reference.
+      \end{itemize}
+      \begin{projectbox}{milestone M1}
+        \footnotesize The schemas are frozen in week 8 of the course. Changes after that go through the integration lead (\SP{40}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The contract suite}{Who owns what}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Contract} & \textbf{Responsibility} & \textbf{Owner} \\
+    \midrule
+    \code{AgentRegistry} & Identity, role, status, metadata of agents & \SP{10} (with \SP{06}) \\
+    \code{CredentialStatus} & Revocation status lists for agent credentials & \SP{07} \\
+    \code{Reputation} & Per-domain reputation, decay, bounded weights & \SP{08} \\
+    \code{Staking} & Deposits, rewards, slashing, withdrawal delay & \SP{09} \\
+    \code{AlertConsensus} & Committees, commit-reveal, weighted finalisation & \SP{04}, \SP{20} \\
+    \code{TaskBoard} & Investigation tasks, bids, assignment, deadlines & \SP{13} \\
+    \code{EvidenceAnchor} & Merkle roots of evidence batches & \SP{05} \\
+    \code{ThreatIntelRegistry} & STIX hashes, status, confidence & \SP{21} \\
+    \code{ResponsePlaybook} & Severity $\to$ action, quorum, timelock, rollback & \SP{22} \\
+    \code{AccessPolicy} & Attribute-based access to evidence & \SP{27} \\
+    \code{ModelRegistry} & Approved model and prompt hashes & \SP{35} \\
+    \code{Governance} & Proposals, votes, timelock, emergency pause & \SP{36} \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{Section recap}{Architecture}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Eight requirements (R1--R8) justify a blockchain of agents, but only in multi-party settings.
+        \item Related work covers MAS, CIDS and FL on blockchains; the novelty is LLM agents as nodes.
+        \item Six layers: network, ledger, trust \& identity, coordination contracts, agent runtime, applications.
+        \item On-chain: what must be agreed, enforced or audited. Off-chain: everything else, bound by hashes.
+        \item Five shared schemas and twelve contracts are the integration contract.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Which requirement fails first in a central SOC platform if the operator is compromised?
+          \item Why is the raw PCAP never on-chain?
+          \item Which layer does your sub-project belong to?
+          \item Why freeze the schemas early?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

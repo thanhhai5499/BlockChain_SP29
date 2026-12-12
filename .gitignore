@@ -1,0 +1,36 @@
+# LaTeX build artefacts (compiled PDFs are published to pdf/)
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+*.xdv
+weeks/**/*.pdf
+project/**/*.pdf
+!pdf/*.pdf
+
+# Python / Node / Foundry
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+labs/**/out/
+labs/**/cache/
+labs/**/broadcast/
+*-SAVE-ERROR
+.pytest_cache/
+labs/**/build/
+labs/**/deployments.json
+
+# Sub-projects
+subprojects/**/build/
+subprojects/**/docs/reading/

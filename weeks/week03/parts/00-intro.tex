@@ -1,0 +1,94 @@
+% ===================== Week 3 -- opening frames (6) =========================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\studyguide{9--11 hours (slides 4 h, readings 2 h, lab 4 h)}
+  {Weeks 1--2; any object-oriented language; Python for the lab}
+  {4 hours --- \code{AgentRegistry} and \code{ThreatReport} contracts on a local chain, with a Python agent listening to events (\code{labs/week03})}
+
+\begin{frame}{Learning objectives}{What you should be able to do after this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{enumerate}
+        \item \textbf{Explain} Ethereum's account model, the EVM, gas, transactions, receipts and event logs.
+        \item \textbf{Write} Solidity contracts with state, events, modifiers, custom errors and interfaces.
+        \item \textbf{Use} a local toolchain (Anvil, solc, web3.py) to compile, deploy, test and call contracts.
+        \item \textbf{Apply} design patterns: registries, RBAC, state machines, pull payments, commit-reveal, oracles.
+        \item \textbf{Identify and fix} common vulnerabilities: reentrancy, access control, front-running, DoS.
+        \item \textbf{Compare} Ethereum with Hyperledger Fabric, Cosmos SDK and Substrate.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{keyidea}
+        A smart contract is a program whose \textbf{code and state live on the ledger}. Every validator executes it and agrees on the result, so its rules are enforced \emph{without} a trusted operator.
+      \end{keyidea}
+      \begin{notebox}{Assessment hook}
+        This week's contracts are the first version of the \projectname{} contract suite: registry (\SP{08}, \SP{10}), reporting (\SP{21}), voting (\SP{20}) and playbooks (\SP{22}).
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Where we are in the course}{Week 3 of 6}
+  \centering
+  \vspace{0.4cm}
+  \coursemap{3}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{So far:} a ledger (W1) on which nodes agree despite faults (W2).
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{This week:} put \emph{programs} on that ledger. These programs become the shared rulebook that AI agents follow and enforce for each other.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Roadmap of this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \tableofcontents[hideallsubsections]
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{plainbox}
+        \textbf{Reading order}\par
+        Sections 1--3 teach you to \emph{build}; Sections 4--5 teach you to build \emph{correctly}. Start the lab setup early: tool installation can take time on some machines.
+      \end{plainbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Motivation: rules nobody can bend}{Why agents need smart contracts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Our agents can now agree on an \emph{ordered log} (Week 2). But who decides:
+      \begin{itemize}
+        \item which agents may participate, and in which role?
+        \item how many votes confirm a threat?
+        \item what happens to an agent that lies, and what to one that is right?
+        \item which response is allowed for which threat?
+      \end{itemize}
+      If one organisation's server decides, we are back to a central point of control.
+      \begin{keyidea}
+        Encode these rules as \textbf{smart contracts}. They are public, every validator agent enforces them deterministically, and they can change only through an agreed governance process.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \node[acblockhl,minimum width=4.4cm,minimum height=2.3cm,align=left,font=\scriptsize] (sc) {%
+          \textbf{Smart-contract rulebook}\\[2pt]
+          \ding{51} AgentRegistry: who is in\\
+          \ding{51} ThreatReport: quorum = 2\\
+          \ding{51} Reputation: $\pm$ points per vote\\
+          \ding{51} Playbook: \enquote{severity 5 $\Rightarrow$ isolate}};
+        \foreach \a/\n in {200/A,250/B,290/C,340/D}{\node[acagent,minimum size=0.6cm] (\n) at ($(sc)+(\a:2.4)$) {\tiny AI};
+          \draw[acmsg,<->] (\n) -- (sc);}
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}

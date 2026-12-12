@@ -1,0 +1,268 @@
+% ===================== Section 1: Ethereum architecture (10) ================
+\weeksection{Ethereum Architecture}{Accounts, the EVM, gas, transactions, receipts and event logs: the execution layer that every EVM chain, including our Besu consortium, shares.}
+
+\begin{frame}{From Bitcoin Script to smart contracts}{A short conceptual history}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{definitionbox}{smart contract (Szabo, 1997 \cite{szabo1997formalizing})}
+        A computerised transaction protocol that executes the terms of a contract, so that intermediaries are not needed to enforce them.
+      \end{definitionbox}
+      \small
+      \begin{itemize}\footnotesize
+        \item Bitcoin Script: deliberately limited; no loops, no persistent state.
+        \item Ethereum (white paper 2013, launched 2015) \cite{buterin2014ethereum}: a \textbf{Turing-complete} VM, persistent \textbf{contract state}, and \textbf{gas} to bound computation.
+        \item Today \enquote{EVM-compatible} chains (Besu, Polygon, Arbitrum, BNB Chain, \ldots) all share the same contract model.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        Ethereum is a \textbf{replicated state machine whose transition function is user-programmable}: every contract is a small state machine inside the big one.
+      \end{keyidea}
+      \begin{attackbox}{\enquote{code is law}?}
+        \footnotesize A contract enforces \emph{exactly} what is written, bugs included. Legal intent and code can diverge; the 2016 DAO incident (Section~5) made this painfully clear.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Two kinds of accounts}{Externally owned accounts and contract accounts}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabularx}{\linewidth}{@{}l X X@{}}
+        \toprule
+        & \textbf{EOA} & \textbf{Contract account} \\
+        \midrule
+        Controlled by & A private key & Its own code \\
+        Has code? & No & Yes (immutable bytecode) \\
+        Has storage? & No & Yes (key-value, 256-bit slots) \\
+        Starts transactions? & \textbf{Yes} & No: only reacts to calls \\
+        Address & From public key & From creator + nonce (or CREATE2 salt) \\
+        \bottomrule
+      \end{tabularx}
+      \par\medskip
+      Every account has a \code{nonce} and a \code{balance} (Week~1, account model).
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.6cm]
+        \node[acagent] (eoa) {EOA\\[-2pt]\tiny agent key};
+        \node[acblockhl,right=1.0cm of eoa,minimum width=1.9cm] (c1) {ThreatReport\\\tiny code + storage};
+        \node[acblock,below=0.7cm of c1,minimum width=1.9cm] (c2) {AgentRegistry\\\tiny code + storage};
+        \draw[acflow] (eoa) -- node[aclabel,above]{tx: \code{vote()}} (c1);
+        \draw[acarrow] (c1) -- node[aclabel,right]{call: \code{isActive()}} (c2);
+      \end{tikzpicture}
+      \begin{projectbox}{every agent is an EOA}
+        \footnotesize An agent's wallet key (Week~1) controls an EOA. Agents act only by \textbf{signing transactions}; contracts then call each other.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The Ethereum Virtual Machine}{A deterministic, sandboxed stack machine}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.25cm,
+          mem/.style={acbox,minimum width=2.3cm,minimum height=0.55cm,font=\tiny}]
+        \node[mem,fill=acNavy!10] (code) {code (immutable)};
+        \node[mem,fill=acAmber!15,below=of code] (stack) {stack: 1024 $\times$ 256-bit};
+        \node[mem,fill=acLight,below=of stack] (memory) {memory (per call, cheap)};
+        \node[mem,fill=acLight,below=of memory] (calldata) {calldata (read-only input)};
+        \node[mem,fill=acTeal!15,right=0.6cm of stack,minimum height=1.6cm] (storage) {storage\\(persistent,\\expensive)};
+        \node[draw=acNavy,rounded corners,fit=(code)(calldata)(storage),inner sep=6pt,label={[font=\tiny]above:EVM execution context}] {};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{256-bit words}, which are natural for hashes and big integers.
+        \item About 150 opcodes: arithmetic, \code{SLOAD}/\code{SSTORE}, \code{CALL}, \code{LOG}, \code{KECCAK256}, \ldots
+        \item \textbf{Deterministic}: no clock, no randomness, no network access. Every validator computes the same result.
+        \item \textbf{Sandboxed}: a contract can affect only its own storage, and other contracts only by calling them.
+        \item A failing call \textbf{reverts} every state change of that call.
+      \end{itemize}
+      \begin{attackbox}{no outside world}
+        \footnotesize The EVM cannot fetch a web page or query an LLM. External facts must be brought in by \textbf{oracles}. Our agents play that role (Section~4).
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Gas: paying for computation}{How a Turing-complete VM avoids infinite loops and spam}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Every opcode has a \textbf{gas cost}; each transaction sets a \textbf{gas limit}. If execution runs out of gas, everything \textbf{reverts}, but the gas spent is still paid.
+      \par\medskip
+      \footnotesize
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabular}{@{}lr@{}}
+        \toprule
+        \textbf{Operation} & \textbf{Gas (approx.)} \\
+        \midrule
+        \code{ADD}, \code{SUB} & 3 \\
+        \code{KECCAK256} (32 bytes) & 36 \\
+        \code{SLOAD} (cold) & 2\,100 \\
+        \code{SSTORE} zero $\to$ non-zero & 20\,000 (+ cold access) \\
+        \code{LOG} with 1 topic, 32 bytes data & $\approx$ 1\,000 \\
+        Plain ETH transfer (whole tx) & 21\,000 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{definitionbox}{fee (EIP-1559 \cite{eip1559})}
+        $\text{fee} = \text{gasUsed} \times (\text{baseFee} + \text{priorityTip})$. The base fee is burned and adjusts with demand; the tip goes to the block producer.
+      \end{definitionbox}
+      \begin{keyidea}
+        Gas solves the halting problem \emph{economically}: you cannot prove a program terminates, but you can make each step cost money.
+      \end{keyidea}
+      \begin{projectbox}{design rule}
+        \footnotesize Writing 32 bytes to \textbf{storage} costs about 20\,000 gas; \textbf{logging} them costs about 1\,000. Agents store only hashes and verdicts on-chain; evidence goes off-chain (\SP{05}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Transactions and receipts}{What an agent signs, and what it gets back}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Transaction (type 2, EIP-1559)}
+      \begin{itemize}\footnotesize
+        \item \code{chainId}: replay protection across chains
+        \item \code{nonce}: sender's transaction counter
+        \item \code{to}: contract or EOA (empty = create a contract)
+        \item \code{value}: ETH to transfer
+        \item \code{data}: ABI-encoded function call
+        \item \code{gas}, \code{maxFeePerGas}, \code{maxPriorityFeePerGas}
+        \item signature $(v, r, s)$; the sender is \emph{recovered} from it
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\small Receipt (after inclusion)}
+      \begin{itemize}\footnotesize
+        \item \code{status}: 1 = success, 0 = reverted
+        \item \code{gasUsed}, \code{effectiveGasPrice}
+        \item \code{contractAddress} (for deployments)
+        \item \code{logs}: the events emitted
+        \item \code{blockNumber}, \code{transactionIndex}
+      \end{itemize}
+      \begin{attackbox}{reverted $\neq$ not included}
+        \footnotesize A reverted transaction \emph{is} in the block, and its fee is paid. Always check \code{receipt.status}, not just that a receipt exists.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Events and logs}{The bridge from contracts to off-chain agents}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item A contract \code{emit}s an event; it is stored in the transaction receipt as a \textbf{log}.
+        \item A log has up to 4 \textbf{topics} (topic 0 = hash of the event signature, plus up to 3 \code{indexed} parameters) and a \textbf{data} blob.
+        \item Block headers contain a \textbf{bloom filter}, so clients can quickly find blocks with relevant logs.
+        \item Logs are \textbf{cheap}, but contracts \textbf{cannot read them}. They exist for the outside world.
+      \end{itemize}
+      \begin{examplebox}{topic 0 of our event}
+        \scriptsize\ttfamily keccak256("ThreatReported(uint256,address,\\string,uint8,bytes32)") = 0x0758208d\ldots
+      \end{examplebox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.4cm]
+        \node[acblockhl,minimum width=2.4cm] (c) {ThreatReport\\\tiny \code{emit ThreatReported}};
+        \node[acbox,below=of c,fill=acAmber!15] (l) {receipt.logs};
+        \node[acagent,below left=0.5cm and 0.3cm of l] (a1) {\tiny analyst};
+        \node[acagent,below right=0.5cm and 0.3cm of l] (a2) {\tiny auditor};
+        \draw[acflow] (c) -- (l); \draw[acmsg] (l) -- (a1); \draw[acmsg] (l) -- (a2);
+      \end{tikzpicture}
+      \begin{keyidea}
+        \textbf{Events are how contracts wake up agents.} The \projectname{} control loop is: event $\to$ agent reasons $\to$ agent sends transaction $\to$ new event.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Calls versus transactions}{Reading is free; writing needs consensus}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    & \textbf{Call (\code{eth_call})} & \textbf{Transaction (\code{eth_sendRawTransaction})} \\
+    \midrule
+    Purpose & Read state, simulate execution & Change state \\
+    Signed? & No & Yes, by an EOA \\
+    Executed by & One node, locally & Every validator, after ordering by consensus \\
+    Cost & Free (node's CPU) & Gas $\times$ price \\
+    Result & Return value, immediately & Receipt after inclusion (events, status) \\
+    Solidity & \code{view} / \code{pure} functions & State-changing functions \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{trusting one node}
+        \footnotesize A call trusts the node you ask. A compromised RPC node can lie about state. Agents should run their own node or verify state proofs (Week~1, MPT).
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{projectbox}{SP02}
+        \footnotesize The agent chain SDK must separate cheap reads (calls) from accountable writes (signed transactions) and verify receipts.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Contract life cycle}{From source code to a running contract}
+  \centering
+  \begin{tikzpicture}[node distance=0.45cm,every node/.style={font=\scriptsize}]
+    \node[acbox,fill=acLight,text width=1.9cm] (s) {\textbf{1. Write}\\Solidity source};
+    \node[acbox,fill=acLight,right=of s,text width=1.9cm] (c) {\textbf{2. Compile}\\solc $\to$ bytecode + ABI};
+    \node[acbox,fill=acLight,right=of c,text width=1.9cm] (t) {\textbf{3. Test}\\local EVM, fuzzing};
+    \node[acbox,fill=acAmber!15,right=of t,text width=1.9cm] (d) {\textbf{4. Deploy}\\creation tx $\to$ address};
+    \node[acbox,fill=acTeal!15,right=of d,text width=1.9cm] (i) {\textbf{5. Interact}\\calls, txs, events};
+    \foreach \a/\b in {s/c,c/t,t/d,d/i}{\draw[acarrow] (\a) -- (\b);}
+    \node[acbox,fill=acRed!10,draw=acRed,below=0.6cm of i,text width=2.6cm] (u) {\textbf{6. Upgrade?}\\code is immutable $\to$ proxies or migration};
+    \draw[acarrow] (i) -- (u);
+  \end{tikzpicture}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{definitionbox}{ABI}
+        The \emph{Application Binary Interface}: a JSON description of functions, events and errors. Clients use it to encode calls and decode results and logs.
+      \end{definitionbox}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Deployment is \textbf{irreversible}: once on-chain, bytecode cannot be patched. Testing and review must happen \emph{before} step 4.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Ethereum architecture}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item EOAs (keys) start transactions; contract accounts (code + storage) react.
+        \item The EVM is a deterministic, sandboxed, 256-bit stack machine.
+        \item \textbf{Gas} meters computation; storage writes are by far the most expensive operation.
+        \item Transactions carry ABI-encoded calls; receipts carry status and \textbf{logs}.
+        \item \textbf{Events} connect contracts to off-chain agents.
+        \item Calls are free and local; transactions are signed, ordered and paid for.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Why can a contract not start a transaction on its own?
+          \item What happens to state and fees when a transaction runs out of gas?
+          \item Why are events cheaper than storage, and what can they \emph{not} be used for?
+          \item Why should an agent not trust a single RPC node for reads?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

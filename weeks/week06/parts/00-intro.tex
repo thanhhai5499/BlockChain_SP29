@@ -1,0 +1,95 @@
+% ===================== Week 6 -- opening frames (6) =========================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\studyguide{10--12 hours (slides 4 h, readings 3 h, lab 3 h, project planning 2 h)}
+  {All previous weeks; their labs are reused here}
+  {3 hours --- an end-to-end mini \projectname: sentinel, analysts (one compromised), commit-reveal consensus, playbook and responder (\code{labs/week06})}
+
+\begin{frame}{Learning objectives}{What you should be able to do after this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{enumerate}\small
+        \item \textbf{Justify} why autonomous, cross-organisation cyber defence needs a blockchain of agents, and when it does not.
+        \item \textbf{Describe} the \projectname{} reference architecture: layers, data flows, on-chain/off-chain split, shared schemas and contracts.
+        \item \textbf{Design} agents as nodes: identity, roles, admission, reputation, incentives and committees.
+        \item \textbf{Compare} mechanisms for consensus over non-deterministic LLM judgments, including verifiable inference.
+        \item \textbf{Specify} autonomous protection workflows whose verification scales with impact.
+        \item \textbf{Analyse} the threat model, governance and ethics of a human-independent defence system.
+        \item \textbf{Plan} your sub-project within the 40-part capstone.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{keyidea}
+        Weeks 1--4 gave us \textbf{trust without a trusted party}. Week~5 gave us \textbf{capable but fallible agents}. This week combines them: agents that can act on their own \emph{because} no single one of them has to be trusted.
+      \end{keyidea}
+      \begin{notebox}{Assessment hook}
+        The final section is the \textbf{capstone kickoff}. Read it together with the project overview deck and your sub-project specification.
+      \end{notebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Where we are in the course}{Week 6 of 6, then the capstone}
+  \centering
+  \vspace{0.4cm}
+  \coursemap{6}
+  \vspace{0.3cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{This week} joins the two halves of the course into one architecture, and shows how every earlier topic finds its place in it.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \textbf{Next}: 40 students build the 40 sub-projects of \projectname{} in 8 work packages, integrating into one demonstrator.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Roadmap of this week}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \tableofcontents[hideallsubsections]
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{plainbox}
+        \textbf{Reading order}\par
+        Read Section 1 first: it is the map for the rest of the course and the capstone. Section 3 is the research core. Section 5 contains the governance and ethics questions you must address in your project report.
+      \end{plainbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Motivation: defence at machine speed, without a master}{The problem \projectname{} solves}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Attacks are increasingly automated and cross organisational borders within minutes. Defenders need to:
+      \begin{itemize}\footnotesize
+        \item detect, decide and respond in \textbf{seconds}, faster than human escalation chains;
+        \item \textbf{share} evidence and decisions across organisations that do not fully trust each other;
+        \item protect \textbf{networks, data and privacy} at the same time;
+        \item keep working when \textbf{some defenders are compromised}, and when the attacker targets the defence system itself.
+      \end{itemize}
+      \begin{keyidea}
+        \textbf{Thesis:} organise LLM security agents as the \textbf{nodes of a permissioned blockchain}. Identities, rules, votes, actions and evidence become verifiable, ordered and accountable, so the system can run autonomously under human-governed rules.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.95]
+        \foreach \i/\o in {0/Bank,1/Hosp.,2/ISP,3/Univ.,4/Power}{
+          \pgfmathsetmacro{\ang}{90+72*\i}
+          \node[acagent,minimum size=0.75cm] (a\i) at (\ang:1.9) {\tiny \o};}
+        \node[acblockhl,minimum width=1.5cm,minimum height=0.9cm] (c) at (0,0) {\scriptsize AgentChain};
+        \foreach \i in {0,...,4}{\draw[acflow,<->] (a\i) -- (c);}
+        \foreach \i/\j in {0/1,1/2,2/3,3/4,4/0}{\draw[acGray!40] (a\i) -- (a\j);}
+        \node[acbad,minimum size=0.55cm] at (-2.5,-1.9) {\tiny atk};
+        \draw[acbadmsg] (-2.25,-1.75) -- (a2);
+      \end{tikzpicture}
+      \par\scriptsize Each organisation's agents are validators, analysts and responders; the attacker faces a coalition with no single point to compromise.
+    \end{column}
+  \end{columns}
+\end{frame}

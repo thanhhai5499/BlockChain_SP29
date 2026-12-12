@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "round": 1,
+  "coordinator_did": "did:web:consortium.example#fl-coordinator",
+  "base_model_hash": "0x74723bc3efaf59d897623890ae3912b9be3c4c67ccee3ffcf10b36406c722c1b",
+  "method": "median",
+  "f": 1,
+  "m": null,
+  "commit_blocks": 5,
+  "model": {
+    "type": "logistic_regression",
+    "n_features": 8,
+    "n_params": 9,
+    "encoding": "float32-le"
+  },
+  "local_training": {
+    "epochs": 1,
+    "lr": 0.1,
+    "batch_size": 64,
+    "seed": 29
+  },
+  "workers": [
+    "did:web:bank-a.example#fl-worker",
+    "did:web:hospital-c.example#fl-worker",
+    "did:web:isp-b.example#fl-worker"
+  ]
+}

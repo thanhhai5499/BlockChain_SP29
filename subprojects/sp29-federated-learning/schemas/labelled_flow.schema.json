@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentchain.example/sp29/labelled_flow.schema.json",
+  "title": "LabelledFlow (training input)",
+  "description": "SP29 (frozen at M1). One labelled flow record held privately by an organisation; never leaves it. Feature names follow CICFlowMeter / CIC-IDS2017 and SP16's feature set.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["org", "label", "features"],
+  "properties": {
+    "org": {"type": "string", "minLength": 1},
+    "flow_id": {"type": "string"},
+    "label": {"type": "string", "minLength": 1, "description": "BENIGN or the CIC-IDS2017 attack label; binary target = (label != BENIGN)"},
+    "features": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "number"}}
+  }
+}

@@ -1,0 +1,257 @@
+% ===================== Section 3: Nakamoto consensus (10) ===================
+\weeksection{Nakamoto Consensus}{Open membership, the longest-chain rule, probabilistic finality, selfish mining and 51\% attacks.}
+
+\begin{frame}{The open-membership problem}{Consensus when nobody knows who the nodes are}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      Classical BFT needs a \textbf{known} list of $n$ replicas to count votes. In an open network:
+      \begin{itemize}\footnotesize
+        \item anyone can join or leave at any time;
+        \item identities are free, so one person can run 10\,000 \enquote{nodes} (a \textbf{Sybil attack}) \cite{douceur2002sybil};
+        \item counting votes per identity is therefore meaningless.
+      \end{itemize}
+      \begin{keyidea}
+        Nakamoto's idea: do not count \emph{identities}, count a \textbf{scarce resource}. Proof-of-work turns \enquote{one identity, one vote} into \enquote{one unit of computation, one vote}.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \foreach \i/\x/\y in {1/0/0,2/0.5/0.6,3/1.0/0,4/0.5/-0.6,5/0.2/0.9,6/0.9/0.9}{\node[acbad,minimum size=0.45cm] at (\x,\y) {\tiny S};}
+        \node[aclabel] at (0.5,-1.2) {1 attacker, 6 identities};
+        \node[acgoodnode,minimum size=0.6cm] at (2.6,0.4) {\tiny H};
+        \node[acgoodnode,minimum size=0.6cm] at (3.3,-0.2) {\tiny H};
+        \node[aclabel] at (2.95,-1.2) {2 honest nodes};
+      \end{tikzpicture}
+      \par\scriptsize Counting identities, the attacker wins 6 to 2. Counting hash power, it wins only if it really owns more machines.
+      \begin{projectbox}{agents}
+        \footnotesize Agent identities are cheap too: spinning up 100 LLM agents costs little. \projectname{} counts \textbf{credentials and stake}, not agents (\SP{09}, \SP{10}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The longest-chain rule}{Leader election by lottery, agreement by convergence}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{Each round:}
+      \begin{enumerate}\footnotesize
+        \item Miners race to solve PoW on top of the tip they consider best.
+        \item The winner (a random \emph{leader}, chosen with probability proportional to hash power) broadcasts its block.
+        \item Everyone adopts the \textbf{chain with the most cumulative work} and mines on top of it.
+      \end{enumerate}
+      \textbf{Why it converges:} ties happen, but the next block almost surely breaks them, and all honest work then concentrates on one branch.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \node[acblock,minimum width=0.9cm,minimum height=0.6cm] (a) {};
+        \node[acblock,minimum width=0.9cm,minimum height=0.6cm,right=of a] (b) {};
+        \node[acblockhl,minimum width=0.9cm,minimum height=0.6cm,right=of b,yshift=0.5cm] (c1) {};
+        \node[acblock,minimum width=0.9cm,minimum height=0.6cm,right=of b,yshift=-0.5cm,draw=acGray,fill=acGray!10] (c2) {};
+        \node[acblockhl,minimum width=0.9cm,minimum height=0.6cm,right=of c1] (d1) {};
+        \node[acblockhl,minimum width=0.9cm,minimum height=0.6cm,right=of d1] (e1) {};
+        \draw[acflow] (b) -- (a); \draw[acflow] (c1) -- (b); \draw[acarrow] (c2) -- (b); \draw[acflow] (d1) -- (c1); \draw[acflow] (e1) -- (d1);
+        \node[aclabel,right=0.1cm of c2] {orphaned};
+      \end{tikzpicture}
+      \begin{definitionbox}{Nakamoto consensus}
+        PoW-based random leader election + the most-work fork-choice rule + block rewards. It provides \textbf{eventual}, probabilistic agreement on a prefix of the chain \cite{garay2015backbone}.
+      \end{definitionbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Probabilistic finality}{\enquote{Decided} only with high probability}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.4cm,height=4.6cm,xlabel={\scriptsize confirmations $z$},ylabel={\scriptsize reversal probability},
+            ymode=log,ymin=1e-7,ymax=1.5,tick label style={font=\tiny},legend style={font=\tiny,at={(0.98,0.98)},anchor=north east}]
+          \addplot[acTeal,thick,mark=*,mark size=1pt] coordinates {(0,1) (1,0.2045873) (2,0.0509779) (3,0.0131722) (4,0.0034552) (5,0.0009137) (6,0.0002428) (10,0.0000012)};
+          \addplot[acRed,thick,mark=square*,mark size=1pt] coordinates {(0,1) (1,0.6277491) (2,0.4457171) (3,0.3245841) (4,0.2391269) (5,0.1773523) (6,0.1321112) (10,0.0416605)};
+          \legend{$q=0.1$, $q=0.3$}
+        \end{axis}
+      \end{tikzpicture}
+      \par\scriptsize Attacker catch-up probability from Nakamoto's paper \cite{nakamoto2008bitcoin}.
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}l X X@{}}
+        \toprule
+        & \textbf{Nakamoto} & \textbf{BFT} \\
+        \midrule
+        Finality & Probabilistic, grows with depth & Deterministic, immediate \\
+        Partition & Both sides continue (fork) & Minority halts \\
+        Fault threshold & $<50\%$ hash power (less with selfish mining) & $<1/3$ of validators \\
+        Membership & Open & Known set \\
+        Messages & $O(n)$ gossip per block & $O(n^2)$ or $O(n)$ per decision \\
+        \bottomrule
+      \end{tabularx}
+      \begin{keyidea}
+        A merchant chooses its own security level by choosing how many confirmations to wait for.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Selfish mining}{Majority is not enough \cite{eyal2014selfish}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Strategy} for a pool with hash share $\alpha$:
+      \begin{enumerate}\footnotesize
+        \item When it finds a block, it \textbf{keeps it private} and mines on it.
+        \item When the public chain catches up, it \textbf{publishes} just enough private blocks to orphan the honest ones.
+        \item Honest miners waste work on blocks that will be orphaned. The pool's \emph{share} of rewards rises above $\alpha$.
+      \end{enumerate}
+      \textbf{Thresholds} ($\gamma$ = fraction of honest miners that build on the pool's block in a tie):
+      \begin{itemize}\footnotesize
+        \item $\gamma = 0$: profitable when $\alpha > 1/3$;
+        \item $\gamma = 1/2$ (the authors' proposed fix): $\alpha > 1/4$;
+        \item $\gamma \to 1$: profitable for pools of any size.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.3cm]
+        \node[acblock,minimum width=0.8cm,minimum height=0.55cm] (p0) {};
+        \node[acblockbad,minimum width=0.8cm,minimum height=0.55cm,right=of p0,yshift=0.45cm] (s1) {\tiny priv};
+        \node[acblockbad,minimum width=0.8cm,minimum height=0.55cm,right=of s1] (s2) {\tiny priv};
+        \node[acblock,minimum width=0.8cm,minimum height=0.55cm,right=of p0,yshift=-0.45cm] (h1) {\tiny pub};
+        \draw[acarrow] (s1) -- (p0); \draw[acarrow] (s2) -- (s1); \draw[acarrow] (h1) -- (p0);
+        \node[aclabel,below=0.2cm of h1,text width=3.2cm] {When \enquote{pub} appears, the pool releases 2 private blocks and \enquote{pub} is orphaned.};
+      \end{tikzpicture}
+      \begin{keyidea}
+        Incentive compatibility is a \textbf{security property}. Protocols must be analysed against \emph{rational} deviations, not only honest-versus-malicious behaviour.
+      \end{keyidea}
+      \begin{projectbox}{agent incentives}
+        \footnotesize Could a group of agents \emph{withhold} alerts to collect more reward later? \SP{09} must analyse this.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The 51\% attack and double spending}{When the honest-majority assumption fails}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      An attacker with more than 50\% of hash power can:
+      \begin{enumerate}\footnotesize
+        \item pay a merchant on the public chain;
+        \item secretly mine a \textbf{longer} chain in which the payment goes back to itself;
+        \item publish it after the merchant ships the goods. Nodes switch to the longer chain and the payment disappears.
+      \end{enumerate}
+      It \textbf{cannot}: steal coins from others (that needs their signatures), create coins out of thin air, or change the rules.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{attackbox}{real incidents}
+        \footnotesize Smaller PoW chains, whose hash power can be \emph{rented}, have suffered real double-spend reorganisations, \eg Bitcoin Gold (2018) and Ethereum Classic (2019 and 2020).
+      \end{attackbox}
+      \begin{keyidea}
+        PoW security is only as large as the \textbf{cost of renting majority hash power} for the duration of the attack. Small chains that share a hash function with a large one are especially exposed.
+      \end{keyidea}
+      \begin{projectbox}{agent majority}
+        \footnotesize The agent-chain equivalent: an attacker compromises more than $1/3$ of validator agents (BFT) and can halt the chain, or more than $2/3$ and can rewrite verdicts. Model diversity and admission control raise this cost (\SP{10}, \SP{32}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Security versus performance in PoW}{Gervais \etal, CCS 2016 \cite{gervais2016security}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      Shorter block intervals or bigger blocks raise throughput, but:
+      \begin{itemize}\footnotesize
+        \item they increase the \textbf{stale-block rate}, wasting honest work;
+        \item wasted honest work \textbf{lowers} the hash share an attacker needs for double spends and selfish mining;
+        \item they favour well-connected (large) miners, which pushes toward \textbf{centralisation}.
+      \end{itemize}
+      \textbf{Mitigations:} GHOST and uncle blocks (count work in orphans), better relay protocols, and moving consensus off PoW altogether.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6cm,height=4.2cm,xlabel={\scriptsize block interval},ylabel={\scriptsize stale rate / attack advantage},
+            xtick=\empty,ytick=\empty,axis lines=left]
+          \addplot[acRed,thick,domain=0.3:5,samples=50] {1/(x+0.2)};
+          \node[font=\tiny,text=acRed] at (axis cs:2.8,0.9) {faster blocks $\Rightarrow$ more forks};
+        \end{axis}
+      \end{tikzpicture}
+      \begin{keyidea}
+        Throughput in Nakamoto consensus is bounded by \textbf{network latency}, not by CPU speed.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Energy, pools and centralisation}{The practical cost of PoW}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}
+        \item Mining is dominated by \textbf{ASICs}: specialised hardware with economies of scale.
+        \item Variance makes solo mining impractical, so miners join \textbf{pools}. A handful of pools produce most blocks.
+        \item A pool operator chooses block content; members only hash. This \textbf{concentrates} the power to order and censor transactions.
+        \item PoW's energy consumption is a design property: security is bought with electricity.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{notebox}{Critical thinking}
+        \footnotesize \enquote{Decentralised} is a spectrum. Measure it: how many entities must collude to censor or rewrite? This is the \emph{Nakamoto coefficient}.
+      \end{notebox}
+      \begin{projectbox}{measure it}
+        \footnotesize For \projectname, compute the Nakamoto coefficient of the agent chain: how many \emph{organisations} (not agents) must be compromised to break safety or liveness? This metric is part of \SP{38}.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Variants of chain-based consensus}{A quick tour}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X X@{}}
+    \toprule
+    \textbf{Variant} & \textbf{Idea} & \textbf{Why it matters} \\
+    \midrule
+    GHOST & Choose the heaviest \emph{subtree}, counting orphaned work & Safer with fast blocks; inspired Ethereum's fork choice \\
+    Bitcoin-NG & Elect a leader by PoW, then let it issue many micro-blocks & Decouples leader election from throughput \\
+    Proof-of-Space / Time & Scarce resource = disk space or elapsed time & Less energy; new attack surfaces \\
+    Proof-of-Elapsed-Time & Trusted hardware (SGX) enforces random waits & Relies on the TEE vendor (Week~4) \\
+    Proof-of-Stake & Scarce resource = locked coins & Next section \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{keyidea}
+    Every Sybil-resistance mechanism is a choice of \textbf{scarce resource}. For agents, plausible resources are \textbf{stake}, \textbf{attested hardware} and \textbf{organisational credentials}.
+  \end{keyidea}
+\end{frame}
+
+\begin{frame}{Section recap}{Nakamoto consensus}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Open membership needs \textbf{Sybil resistance}; PoW weights votes by computation.
+        \item Longest (most-work) chain + random PoW leaders give \textbf{probabilistic finality}.
+        \item \textbf{Selfish mining} can be profitable below 50\%; incentives are part of security.
+        \item A \textbf{51\% attack} enables double spends and censorship, not theft.
+        \item Faster blocks mean more forks and a weaker effective security margin.
+        \item In practice PoW centralises into pools and ASIC farms.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item What can a 51\% attacker \emph{not} do?
+          \item Why does the parameter $\gamma$ matter in selfish mining?
+          \item Explain why Nakamoto consensus does not contradict FLP.
+          \item What is the Nakamoto coefficient of a 4-validator chain run by 2 companies?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

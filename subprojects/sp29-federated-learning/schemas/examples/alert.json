@@ -1,0 +1,7 @@
+{
+  "id": 1,
+  "source_did": "did:web:isp-b.example#sentinel-1",
+  "indicator": "198.51.100.77",
+  "severity": 4,
+  "evidence_hash": "0xabababababababababababababababababababababababababababababababab"
+}

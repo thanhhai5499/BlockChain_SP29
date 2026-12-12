@@ -1,0 +1,250 @@
+% ===================== Section 4: Autonomous protection workflows (10) ======
+\weeksection{Autonomous Protection Workflows}{Collaborative detection, threat-intel sharing, contract-enforced response with graduated autonomy, data protection, privacy-preserving collaboration, resilience and latency budgets.}
+
+\begin{frame}{Collaborative detection}{Seeing more together than alone}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item Each organisation sees part of a campaign; correlating across organisations reveals it early.
+        \item The \textbf{same indicator} reported independently by sentinels of several organisations raises confidence automatically (corroboration).
+        \item Correlation rules run as \textbf{off-chain agents} reading on-chain events; their conclusions are new alerts with references.
+        \item Weak signals from many sources can trigger a review that no single signal would justify.
+      \end{itemize}
+      \begin{attackbox}{coordinated false reports}
+        \footnotesize Several Sybil sentinels \enquote{corroborating} each other. Count corroboration by \textbf{distinct organisations} and reputation, not by number of reports.
+      \end{attackbox}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \foreach \i/\o/\y in {0/Bank/1.2,1/ISP/0,2/Univ./-1.2}{\node[acagent,minimum size=0.7cm] (s\i) at (0,\y) {\tiny \o};}
+        \node[acblockhl,minimum width=1.6cm,minimum height=1.6cm] (c) at (2.4,0) {\scriptsize IoC\\\scriptsize 198.51.100.77\\\tiny 3 orgs};
+        \foreach \i in {0,1,2}{\draw[acflow] (s\i) -- (c);}
+        \node[acbox,fill=acRed!10,draw=acRed,font=\tiny,right=0.4cm of c,text width=1.3cm] (conf) {confidence $\uparrow$, severity $\uparrow$};
+        \draw[acarrow] (c) -- (conf);
+      \end{tikzpicture}
+      \begin{projectbox}{SP16--SP20}
+        \footnotesize Detection agents (\SP{16}--\SP{19}) feed collaborative validation (\SP{20}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Threat-intelligence sharing on-chain}{Provenance, reputation and privacy}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      The \code{ThreatIntelRegistry} (\SP{21}) stores, for each STIX object:
+      \begin{itemize}\footnotesize
+        \item its hash and storage location;
+        \item the signer's DID and organisation;
+        \item status (proposed, confirmed, expired, retracted) via consensus;
+        \item a reputation-weighted confidence, with decay over time;
+        \item sightings: which other organisations observed it (optionally in ZK).
+      \end{itemize}
+      Consumers (firewalls, SIEMs) subscribe to confirmed indicators only.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        Classic threat-intel sharing suffers from unknown provenance, stale indicators and poisoning. The ledger adds \textbf{who said it}, \textbf{who agreed}, \textbf{when}, and \textbf{how reliable they have been}.
+      \end{keyidea}
+      \begin{attackbox}{intel poisoning}
+        \footnotesize Submitting a legitimate service (a CDN, a cloud provider's IP) as an IoC causes a self-inflicted outage. High-impact indicators need committee confirmation and allow-list checks.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Contract-enforced response playbooks}{Rules that bind every agent}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      A \code{ResponsePlaybook} entry specifies:
+      \begin{itemize}\footnotesize
+        \item \textbf{trigger}: alert category and minimum severity;
+        \item \textbf{action}: from a fixed vocabulary (monitor, rate-limit, block IP, disable account, isolate host);
+        \item \textbf{scope}: target types, maximum number of targets, allow-lists that must never be blocked;
+        \item \textbf{approval}: required quorum, and a timelock for disruptive actions;
+        \item \textbf{expiry and rollback}: automatic unblock after $T$, or on a rollback vote.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        The LLM decides \emph{what is happening}. The contract decides \emph{what may be done about it}. Neither can exceed its bounds, and the playbook itself changes only through governance.
+      \end{keyidea}
+      \begin{projectbox}{SP22, SP23, SP25}
+        \footnotesize Playbooks (\SP{22}); enforcement on firewalls and SDN with result reporting (\SP{23}); deception actions such as redirecting attackers to honeypots (\SP{25}).
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Graduated autonomy}{Verification proportional to impact}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l l X X l@{}}
+    \toprule
+    \textbf{Tier} & \textbf{Example action} & \textbf{Decision mechanism} & \textbf{Executor} & \textbf{Rollback} \\
+    \midrule
+    0 & Raise alert, enrich & Single sentinel & Sentinel & Trivial \\
+    1 & Rate-limit IP for 15 min & Optimistic, with dispute window & Responder & Automatic expiry \\
+    2 & Block IP at edge for 24 h & Commit-reveal committee (3--5) & Responder & Rollback vote \\
+    3 & Disable account, isolate host & Committee (7) + timelock + owner organisation's consent & Owner's responder & Owner + committee \\
+    4 & Wipe or re-image, global policy change & Governance proposal; humans on the loop & Owner & Restore from backup \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        \enquote{Autonomous} is per tier. Tiers 0--2 run without humans in seconds; tiers 3--4 keep humans \emph{on} the loop through governance and owner consent.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{defender-induced DoS}
+        \footnotesize The higher the tier, the more an attacker gains by tricking the defenders into acting. Tier assignment is itself a security decision.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Data protection workflows}{Protecting data, not only networks}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}\footnotesize
+        \item \textbf{Integrity monitoring} (\SP{26}): agents periodically anchor Merkle roots of critical files, configurations and database snapshots. Any later change without a matching authorised change record triggers an alert.
+        \item \textbf{Access control for evidence} (\SP{27}): an ABAC contract decides who may decrypt which evidence (role, organisation, purpose, alert state). Every grant is logged.
+        \item \textbf{Data-leak prevention} (\SP{30}): agents redact personal data and pseudonymise internal identifiers \emph{before} anything is shared.
+        \item \textbf{Ransomware early warning}: sudden mass changes to anchored files are a high-severity signal.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=0.35cm]
+        \node[acdb] (db) {critical\\data};
+        \node[acagent,right=0.6cm of db,minimum size=0.9cm] (ag) {\tiny integrity\\[-2pt]\tiny agent};
+        \node[acblockhl,right=0.6cm of ag,minimum width=1.6cm] (ch) {Merkle root @ $t$};
+        \draw[acarrow] (db) -- (ag); \draw[acflow] (ag) -- (ch);
+        \node[acbox,below=0.5cm of ag,fill=acRed!10,draw=acRed,font=\tiny,text width=3.6cm] (al) {root mismatch without an authorised change $\Rightarrow$ alert (severity by data class)};
+        \draw[acarrow] (ch) |- (al);
+      \end{tikzpicture}
+      \begin{keyidea}
+        The ledger's tamper-evidence (Week~1) protects \textbf{other} systems' data when agents anchor their fingerprints.
+      \end{keyidea}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Privacy-preserving collaboration}{Week 4's toolbox in action}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    \textbf{Need} & \textbf{Technique} & \textbf{Sub-project} \\
+    \midrule
+    Prove an IoC was seen without revealing logs & ZK membership or preimage proofs & \SP{28} \\
+    Learn better detectors from everyone's data & Federated learning + robust aggregation + DP & \SP{29} \\
+    Share campaign statistics & DP aggregates; MPC sums & \SP{30} \\
+    Report without revealing the reporter & Anonymous membership proofs (whistle-blowing) & \SP{28} \\
+    Investigate jointly under control & Threshold-encrypted evidence; ABAC grants & \SP{27} \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.15cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{keyidea}
+        Privacy is a \textbf{precondition} for participation. Hospitals and banks will not join a consortium that leaks their data, even to defend themselves.
+      \end{keyidea}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{attackbox}{privacy vs accountability}
+        \footnotesize Each privacy mechanism hides something auditors may need. Decide explicitly what auditors can see, and under which governance approval.
+      \end{attackbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Resilience: when the chain itself is under attack}{Fail safe, recover fast}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      A DDoS or partition can stop the QBFT chain from reaching $2f+1$ (Week~2: safety holds, liveness stops). Then:
+      \begin{itemize}\footnotesize
+        \item agents switch to a \textbf{local fallback policy}: tier 0--1 actions only, decided locally, logged locally and signed;
+        \item local logs are \textbf{anchored later}, when the chain recovers, so the audit trail stays complete;
+        \item validators run on \textbf{diverse networks} and hosting providers; sentinels keep out-of-band channels;
+        \item the chain's own health (block time, validator liveness) is a monitored security signal.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{keyidea}
+        Design for the case where the defence system is the \textbf{first} target. A defence that stops working under attack is worse than none, because people rely on it.
+      \end{keyidea}
+      \begin{projectbox}{SP01, SP37, SP38}
+        \footnotesize Measure the behaviour under validator loss and partitions in the testbed; report recovery time and the actions taken in fallback mode.
+      \end{projectbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The latency budget}{Can a blockchain decide fast enough?}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}X r@{}}
+        \toprule
+        \textbf{Step (tier-2 block)} & \textbf{Target} \\
+        \midrule
+        Detection to alert transaction & $< 5$ s \\
+        Alert finalised (1 QBFT block) & 1--5 s \\
+        Analyst investigation (tools + LLM) & 10--60 s \\
+        Commit phase (blocks) & $\approx$ 10 s \\
+        Reveal phase (blocks) & $\approx$ 10 s \\
+        Finalise + playbook trigger & 1--5 s \\
+        Enforcement + report & $< 5$ s \\
+        \midrule
+        \textbf{Total (detection $\to$ block)} & $\approx$ \textbf{0.5--2 min} \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      Order-of-magnitude design targets, not measurements: your benchmark (\SP{38}) must measure them.
+      \begin{keyidea}
+        \textbf{LLM reasoning dominates the budget, not the blockchain.} Fast tiers use optimistic decisions; slow tiers can afford committees.
+      \end{keyidea}
+      \begin{examplebox}{compare}
+        \footnotesize Human-staffed SOCs often measure response times in hours. Minutes with full auditability is a real improvement, if the decisions are correct.
+      \end{examplebox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Section recap}{Autonomous protection workflows}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}\small
+        \item Cross-organisation corroboration, counted by organisation and reputation.
+        \item Threat intel on-chain: provenance, consensus status, decaying confidence.
+        \item Playbooks as contracts: bounded actions, scopes, quorums, timelocks, expiry.
+        \item Graduated autonomy: verification grows with impact.
+        \item Data protection: integrity anchoring, ABAC for evidence, DLP before sharing.
+        \item Privacy techniques are what makes participation possible.
+        \item Plan for chain failure; LLM latency dominates the budget.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{selfcheck}
+        \begin{enumerate}\footnotesize
+          \item Which tier should \enquote{block a /16 network} belong to, and why?
+          \item How does integrity anchoring detect ransomware?
+          \item What should agents do while the chain is halted?
+          \item Which step dominates the latency budget?
+        \end{enumerate}
+      \end{selfcheck}
+    \end{column}
+  \end{columns}
+\end{frame}

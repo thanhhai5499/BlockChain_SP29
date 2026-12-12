@@ -1,0 +1,33 @@
+% ---------------------------------------------------------------------------
+% diagrams.tex -- reusable TikZ styles for blocks, agents, networks
+% ---------------------------------------------------------------------------
+\tikzset{
+  >={Stealth[length=2mm]},
+  acarrow/.style={-{Stealth[length=1.8mm]}, line width=0.7pt, draw=acGray},
+  acflow/.style={-{Stealth[length=1.8mm]}, line width=0.9pt, draw=acTeal},
+  acmsg/.style={-{Stealth[length=1.6mm]}, densely dashed, line width=0.6pt, draw=acBlue},
+  acbadmsg/.style={-{Stealth[length=1.6mm]}, densely dashed, line width=0.6pt, draw=acRed},
+  acbox/.style={draw=acGray, rounded corners=2pt, fill=white, font=\scriptsize,
+    align=center, inner sep=3pt, line width=0.5pt},
+  acblock/.style={draw=acNavy, fill=acLight, rounded corners=2pt, font=\scriptsize,
+    align=center, minimum width=1.7cm, minimum height=1.0cm, line width=0.6pt},
+  acblockhl/.style={acblock, draw=acTeal, fill=acTeal!12},
+  acblockbad/.style={acblock, draw=acRed, fill=acRed!10},
+  acagent/.style={circle, draw=acTeal, fill=acTeal!12, minimum size=0.85cm,
+    font=\scriptsize\bfseries, align=center, line width=0.8pt, text=acNavy},
+  acnode/.style={circle, draw=acNavy, fill=acNavy!8, minimum size=0.75cm,
+    font=\scriptsize, align=center, line width=0.6pt},
+  acbad/.style={circle, draw=acRed, fill=acRed!15, minimum size=0.75cm,
+    font=\scriptsize\bfseries, align=center, line width=0.8pt, text=acRed},
+  acgoodnode/.style={circle, draw=acGreen, fill=acGreen!12, minimum size=0.75cm,
+    font=\scriptsize, align=center, line width=0.6pt},
+  aclayer/.style={draw=#1, fill=#1!10, rounded corners=3pt, font=\scriptsize,
+    align=center, inner sep=3pt, line width=0.5pt},
+  acpill/.style={draw=#1, fill=#1, text=white, rounded corners=5pt,
+    font=\tiny\bfseries, inner sep=2pt},
+  achost/.style={draw=acGray, fill=white, minimum width=0.8cm, minimum height=0.55cm,
+    font=\tiny, align=center, rounded corners=1pt},
+  acdb/.style={cylinder, shape border rotate=90, aspect=0.25, draw=acNavy,
+    fill=acLight, minimum width=0.9cm, minimum height=0.8cm, font=\tiny, align=center},
+  aclabel/.style={font=\tiny, text=acGray, align=center},
+}
